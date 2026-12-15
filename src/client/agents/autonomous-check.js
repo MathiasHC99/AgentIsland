@@ -37,7 +37,9 @@ export async function smokeTestDeliverable(job, timeoutMs = 5000) {
   frame.referrerPolicy = 'no-referrer';
   frame.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;height:600px;visibility:hidden';
   const instrumentation = `<script>addEventListener('error',e=>parent.postMessage({marker:'${marker}',kind:'error',message:e.message},'*'));addEventListener('unhandledrejection',e=>parent.postMessage({marker:'${marker}',kind:'error',message:String(e.reason)},'*'));addEventListener('load',()=>setTimeout(()=>parent.postMessage({marker:'${marker}',kind:'done'},'*'),300));<\/script>`;
-  const instrumented = html.replace(/(<meta\s+http-equiv="Content-Security-Policy"[^>]*>)/i, '$1' + instrumentation);
+  const instrumented = /<head\b[^>]*>/i.test(html)
+    ? html.replace(/<head\b[^>]*>/i, match => match + instrumentation)
+    : instrumentation + html;
   return new Promise(resolve => {
     let timer;
     function finish(note) {
