@@ -16,7 +16,11 @@ export async function githubRequest(endpoint = '', options = {}, env = process.e
     },
     signal: options.signal ?? AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw new Error('GitHub API error: ' + response.status + ' ' + response.statusText);
+  if (!response.ok) {
+    const error = new Error('GitHub API error: ' + response.status + ' ' + response.statusText);
+    error.status = response.status;
+    throw error;
+  }
   return response.status === 204 ? null : response.json();
 }
 
@@ -25,11 +29,39 @@ export function getRepository(env = process.env, fetchImpl = fetch) {
 }
 
 export async function getIssues(env = process.env, fetchImpl = fetch) {
-  const issues = [];
-  for (let page = 1; ; page++) {
-    const batch = await githubRequest('/issues?state=all&per_page=100&page=' + page, {}, env, fetchImpl);
-    if (!Array.isArray(batch)) throw new Error('Unexpected GitHub issues response');
-    issues.push(...batch.filter(issue => !issue.pull_request));
-    if (batch.length < 100) return issues;
+  const issues = await githubRequest('/issues?state=all&per_page=100', {}, env, fetchImpl);
+  if (!Array.isArray(issues)) throw new Error('Unexpected GitHub issues response');
+  return issues.filter(issue => !issue.pull_request);
+}
+
+export async function ensureLabel(name, color, env = process.env, fetchImpl = fetch) {
+  const endpoint = '/labels/' + encodeURIComponent(name);
+  try {
+    return await githubRequest(endpoint, {}, env, fetchImpl);
+  } catch (error) {
+    if (error.status !== 404) throw error;
   }
+
+  try {
+    return await githubRequest('/labels', {
+      method: 'POST',
+      body: JSON.stringify({ name, color }),
+    }, env, fetchImpl);
+  } catch (error) {
+    if (error.status !== 422) throw error;
+    // Another setup run may have created the same label after our lookup.
+    try {
+      return await githubRequest(endpoint, {}, env, fetchImpl);
+    } catch (lookupError) {
+      if (lookupError.status === 404) throw error;
+      throw lookupError;
+    }
+  }
+}
+
+export function createIssue({ title, body, labels }, env = process.env, fetchImpl = fetch) {
+  return githubRequest('/issues', {
+    method: 'POST',
+    body: JSON.stringify({ title, body, labels }),
+  }, env, fetchImpl);
 }

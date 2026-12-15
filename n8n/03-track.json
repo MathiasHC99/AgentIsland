@@ -1,0 +1,368 @@
+{
+  "name": "AgentIsland Basic A - Track pull requests",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 3
+            }
+          ]
+        }
+      },
+      "id": "66f1a000-0000-4000-8000-000000000001",
+      "name": "Poll every three minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/MathiasHC99/AgentIsland/issues?state=all&per_page=100&sort=created&direction=asc",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "66f1a000-0000-4000-8000-000000000002",
+      "name": "Read repository issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows = $input.all().flatMap(item => item.json.body);\nconst issues = rows.filter(issue => isOwned(issue) && statesOf(issue).length &&\n  (issue.state === 'closed' ? !statesOf(issue).includes('Done') : statesOf(issue).length === 1 && ['Building', 'Your QA'].includes(statesOf(issue)[0])));\nreturn issues.length ? [{json: {issues}}] : [];"
+      },
+      "id": "66f1a000-0000-4000-8000-000000000003",
+      "name": "Find tasks to track",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/MathiasHC99/AgentIsland/pulls?state=all&base=main&per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "66f1a000-0000-4000-8000-000000000004",
+      "name": "Read repository pull requests",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows = $input.all().flatMap(item => item.json.body);\nconst plans = [];\nfor (const issue of $('Find tasks to track').first().json.issues) {\n  const from = statesOf(issue);\n  const prs = rows.filter(pr => pr.base.ref === 'main' && pr.head.repo?.full_name.toLowerCase() === 'mathiashc99/agentisland' &&\n    pr.head.ref === 'issue-' + issue.number);\n  let to;\n  if (issue.state === 'closed' || prs.some(pr => pr.merged_at)) to = 'Done';\n  else if (from.includes('Building') && prs.some(pr => pr.state === 'open' && !pr.draft)) to = 'Your QA';\n  if (to) plans.push({json: {number: issue.number, issueState: issue.state, from, to,\n    prUpdated: prs.filter(pr => pr.state === 'open' && !pr.draft).map(pr => pr.updated_at).sort().at(-1) || ''}});\n}\nreturn plans;"
+      },
+      "id": "66f1a000-0000-4000-8000-000000000005",
+      "name": "Match issue branches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/events?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "66f1a000-0000-4000-8000-000000000006",
+      "name": "Read task history",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const eventsByIssue = new Map();\nfor (const [index, item] of $input.all().entries()) {\n  const plan = $('Match issue branches').itemMatching(index).json;\n  const events = eventsByIssue.get(plan.number) || [];\n  events.push(...item.json.body);\n  eventsByIssue.set(plan.number, events);\n}\nreturn $('Match issue branches').all().filter(({json: plan}) => {\n  if (plan.to === 'Done') return true;\n  const history = eventsByIssue.get(plan.number);\n  if (!history.some(e => e.event === 'labeled' && e.label?.name === 'Your QA')) return true;\n  const build = history.filter(e => e.event === 'labeled' && e.label?.name === 'Building').at(-1);\n  return build && plan.prUpdated >= build.created_at;\n}).map(({json}) => ({json}));"
+      },
+      "id": "66f1a000-0000-4000-8000-000000000007",
+      "name": "Check for a new review round",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "66f1a000-0000-4000-8000-000000000008",
+      "name": "Read current issue for review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nreturn $input.all().flatMap((item, index) => {\n  const issue = item.json;\n  const plan = $('Check for a new review round').itemMatching(index).json;\n  const current = statesOf(issue);\n  if (!isOwned(issue) || issue.number !== plan.number || issue.state !== plan.issueState ||\n      current.length !== plan.from.length || !current.every(state => plan.from.includes(state))) return [];\n  \n  return [{json: {...plan, labels: [...labelsOf(issue).filter(label => !states.includes(label)), plan.to]}, pairedItem: {item: index}}];\n});"
+      },
+      "id": "66f1a000-0000-4000-8000-000000000009",
+      "name": "Check current state for review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {labels: $json.labels} }}"
+      },
+      "id": "66f1a000-0000-4000-8000-000000000010",
+      "name": "Set Your QA or Done",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Poll every three minutes": {
+      "main": [
+        [
+          {
+            "node": "Read repository issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read repository issues": {
+      "main": [
+        [
+          {
+            "node": "Find tasks to track",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find tasks to track": {
+      "main": [
+        [
+          {
+            "node": "Read repository pull requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read repository pull requests": {
+      "main": [
+        [
+          {
+            "node": "Match issue branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match issue branches": {
+      "main": [
+        [
+          {
+            "node": "Read task history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read task history": {
+      "main": [
+        [
+          {
+            "node": "Check for a new review round",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for a new review round": {
+      "main": [
+        [
+          {
+            "node": "Read current issue for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read current issue for review": {
+      "main": [
+        [
+          {
+            "node": "Check current state for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check current state for review": {
+      "main": [
+        [
+          {
+            "node": "Set Your QA or Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Copenhagen",
+    "executionTimeout": 145
+  }
+}
