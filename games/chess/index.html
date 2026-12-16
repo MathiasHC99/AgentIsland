@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Island Chess</title>
+  <link rel="stylesheet" href="chess.css">
+  <script defer src="rules.js"></script>
+  <script defer src="board.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Island Chess</h1>
+      <button id="restart">New game</button>
+    </header>
+    <div id="board" role="group" aria-label="Chessboard"></div>
+    <footer>
+      <strong id="turn" role="status"></strong>
+      <button id="undo">Undo move</button>
+    </footer>
+    <p>Select a piece, then a highlighted square. Two players on one device.</p>
+  </main>
+</body>
+</html>

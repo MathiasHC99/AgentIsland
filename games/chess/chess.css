@@ -1,0 +1,69 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  color: #233d36;
+  background: #f6f2e7;
+  font: 16px system-ui, sans-serif;
+}
+main { width: min(94vw, max(310px, 100svh - 220px), 680px); padding: 18px 0; }
+header, footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+h1 { margin: 0; font: bold clamp(25px, 5vw, 42px) Georgia, serif; letter-spacing: -.04em; }
+button { cursor: pointer; font: inherit; color: inherit; }
+header button, footer button {
+  padding: 10px 15px;
+  border: 1px solid #335949;
+  border-radius: 24px;
+  background: transparent;
+  font-size: 14px;
+  white-space: nowrap;
+}
+header button { background: #214e40; color: white; }
+button:disabled { opacity: .48; cursor: default; }
+#board {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  margin: 18px 0;
+  border: 5px solid #234338;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 8px 18px #233d361c;
+}
+#board button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: #f5e4bd;
+  color: #142a29;
+  font: 10cqw/1 "Segoe UI Symbol", "DejaVu Sans", serif;
+}
+#board .dark { background: #729886; }
+#board .last { box-shadow: inset 0 0 0 20cqw #f9cc493d; }
+#board .selected { background: #f3bb52; }
+#board .white { color: #fffaf0; -webkit-text-stroke: .24cqw #18352e; }
+#board .target::after {
+  content: "";
+  position: absolute;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: #173d36a6;
+}
+#board .capture::after {
+  width: 85%;
+  height: 85%;
+  background: transparent;
+  border: .65cqw solid #a93c24;
+}
+#board button:focus-visible { outline: 3px solid #0058a7; outline-offset: -3px; }
+small { position: absolute; color: #19382e; font: bold 1.8cqw system-ui; -webkit-text-stroke: 0; }
+.rank { left: 3%; top: 0; }
+.file { right: 4%; bottom: 0; }
+p { color: #4b625a; font-size: 14px; }
