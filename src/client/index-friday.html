@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Is It Friday Yet?</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .container {
+      text-align: center;
+      padding: 2rem;
+      max-width: 800px;
+    }
+    .emoji {
+      font-size: 8rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+    h1 {
+      color: white;
+      font-size: 3rem;
+      margin: 0;
+    }
+    .message {
+      color: white;
+      font-size: 1.5rem;
+      margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <span id="emoji" class="emoji"></span>
+    <h1 id="title">Is It Friday Yet?</h1>
+    <p id="message" class="message"></p>
+  </div>
+
+  <script>
+    function checkFriday() {
+      const today = new Date();
+      const dayOfWeek = today.getDay(); // 0 = Sunday, 5 = Friday
+      
+      const emojiElement = document.getElementById('emoji');
+      const messageElement = document.getElementById('message');
+      
+      if (dayOfWeek === 5) {
+        // It's Friday
+        emojiElement.textContent = ':)';
+        messageElement.textContent = 'Happy :)';
+      } else {
+        // Not Friday
+        emojiElement.textContent = ':c';
+        messageElement.textContent = 'Sad :c';
+      }
+    }
+
+    checkFriday();
+  </script>
+</body>
+</html>
