@@ -26,6 +26,10 @@ Put local settings in the ignored `.env` file (see `.env.example`). Set `OPENAI_
 
 Email alerts are optional. Set `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_TOKEN` for your existing n8n workflow. Configure the recipient address in n8n. The hosted Site uses its own runtime settings, not the local `.env`.
 
+## Software factory
+
+See the [Basic A workflows](n8n/README.md) and the [Basic B local runner](src/runner/README.md). The runner currently simulates the coding step.
+
 ## Check and build
 
 ```sh
