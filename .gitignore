@@ -7,3 +7,6 @@ node_modules/
 .sites-runtime/
 .openai/local/
 *.log
+
+# Basic B run state (does not belong in source control)
+/.agentisland-factory/

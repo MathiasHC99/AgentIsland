@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { approvedIssue, checkModel } from './checks.mjs';
+import { createFactory } from './factory.mjs';
 
 async function readTask(req) {
   let body = '';
@@ -12,14 +13,14 @@ async function readTask(req) {
   try { return JSON.parse(body); } catch { return null; }
 }
 
-export function createRunner({ env, agent, fetchImpl = fetch }) {
+export function createRunner({ env, agent, fetchImpl = fetch, automated = false, stateFile }) {
   if (!env.RUNNER_TOKEN?.trim()) throw new Error('Set RUNNER_TOKEN before starting the runner.');
   const expected = Buffer.from('Bearer ' + env.RUNNER_TOKEN.trim());
   const runs = new Map();
   const attempts = new Map();
   let busy = false;
 
-  async function execute(run, issue) {
+  async function execute(run, issue, task) {
     try {
       const problem = await checkModel(run.model, env, fetchImpl);
       if (problem) {
@@ -28,13 +29,14 @@ export function createRunner({ env, agent, fetchImpl = fetch }) {
         return;
       }
       run.status = 'running';
-      const result = await agent({ issue, model: run.model });
+      const result = await agent({ issue, model: run.model, ...task && {task} });
       if (!['done', 'question', 'stuck'].includes(result?.status)
           || typeof result.message !== 'string' || !result.message.trim()) {
         throw new Error('Invalid agent result');
       }
       run.status = result.status;
       run.message = result.message;
+      if (result.branch === 'issue-' + run.issueNumber) run.branch = result.branch;
     } catch {
       run.message = run.status === 'checking' ? 'Cannot verify the model with local Ollama.' : 'Agent failed.';
       run.status = 'stuck';
@@ -43,6 +45,24 @@ export function createRunner({ env, agent, fetchImpl = fetch }) {
     }
   }
 
+  async function startTask(issueNumber, model, task) {
+    let approved;
+    try { approved = await approvedIssue(issueNumber, env, fetchImpl); }
+    catch { return {code:502,error:'Could not verify issue approval with GitHub.'}; }
+    if (!approved) return {code:403,error:'Expected an open, owner-authored and approved issue.'};
+    const key = issueNumber + ':' + approved.approvalId;
+    const previous = attempts.get(key);
+    if (previous) return previous.model === model ? {code:200,run:previous} :
+      {code:409,error:'This approval already has a different model.'};
+    if (busy) return {code:409,error:'Another task is active.'};
+    const run = {id:randomUUID(),issueNumber,model,status:'checking'};
+    busy = true;
+    runs.set(run.id, run);
+    attempts.set(key, run);
+    void execute(run, approved.issue, task);
+    return {code:202,run};
+  }
+  const factory = automated && createFactory({env,fetchImpl,startTask,getRun:id=>runs.get(id),stateFile});
   return createServer(async (req, res) => {
     function send(code, body) {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -51,6 +71,13 @@ export function createRunner({ env, agent, fetchImpl = fetch }) {
     const token = Buffer.from(req.headers.authorization || '');
     if (token.length !== expected.length || !timingSafeEqual(token, expected)) {
       return send(401, { error: 'Runner token required.' });
+    }
+    if (factory && req.method === 'POST' && ['/factory/start','/factory/collect'].includes(req.url)) {
+      try { return send(200, await factory(req.url.slice('/factory/'.length))); }
+      catch (error) {
+        console.error('Factory step failed:', error.message);
+        return send(502, {error:'Factory step failed; check the runner log.'});
+      }
     }
     if (req.method === 'GET' && req.url.startsWith('/runs/')) {
       const run = runs.get(req.url.slice('/runs/'.length));
@@ -63,24 +90,8 @@ export function createRunner({ env, agent, fetchImpl = fetch }) {
         || !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/.test(model)) {
       return send(400, { error: 'Provide a positive issueNumber and an Ollama model.' });
     }
-    let approved;
-    try { approved = await approvedIssue(issueNumber, env, fetchImpl); }
-    catch { return send(502, { error: 'Could not verify issue approval with GitHub.' }); }
-    if (!approved) return send(403, { error: 'Expected an open, owner-authored and approved issue.' });
-
-    // Keep lookup and reservation synchronous, even when two GitHub checks finish together.
-    const key = issueNumber + ':' + approved.approvalId;
-    const previous = attempts.get(key);
-    if (previous) {
-      if (previous.model !== model) return send(409, { error: 'This approval already has a different model.' });
-      return send(200, previous);
-    }
-    if (busy) return send(409, { error: 'Another task is active.' });
-    const run = { id: randomUUID(), issueNumber, model, status: 'checking' };
-    busy = true;
-    runs.set(run.id, run);
-    attempts.set(key, run);
-    send(202, run);
-    void execute(run, approved.issue);
+    if (automated) return send(405, {error:'Use the n8n factory endpoints in automated mode.'});
+    const result = await startTask(issueNumber, model);
+    return send(result.code, result.run ?? {error:result.error});
   });
 }

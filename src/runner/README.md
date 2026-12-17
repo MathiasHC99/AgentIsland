@@ -1,41 +1,21 @@
-# Basic B local runner
+# Basic B · automatisk softwarefabrik
 
-This first step checks a real GitHub issue and a local Ollama model, then simulates one second of work. A simulated `done` means the handoff worked. The runner does not invoke Codex, generate code, push branches, change labels or open PRs. Keep it separate from production workflows until the real agent is connected.
+n8n starter én godkendt opgave ad gangen via runneren. Runneren tjekker GitHub-ejeren og den seneste godkendelse, bruger den raffinerede specifikation og ejerens efterfølgende kommentarer, starter Codex CLI på en lokal Ollama-model og pusher kun til `issue-N`. En separat n8n-kørsel henter resultatet og udløser PR eller statusændring. Ingen automatisk merge.
 
-## Start locally
+## Start lokalt
 
-Use Node.js 20.6 or newer for the launcher's `--env-file` option. From the repository root, add these settings to the ignored `.env` file. Keep existing settings and never commit tokens.
+1. Installer en aktuel Codex CLI og Git. Start Ollama og brug `ollama list` til at vælge en lokal model med tool calling. Se `.env.example`. `GITHUB_TOKEN` skal tilhøre ejeren af opgaverne og have **Issues**, **Contents** og **Pull requests** med læse-/skriveadgang til netop dette repo. Angiv en separat `RUNNER_TOKEN` og `FACTORY_MODEL`. Del ikke tokens i chat eller Git.
+2. Kør `npm.cmd run runner` i PowerShell fra projektroden. Hvis Codex på Windows kun vises som en `.cmd`-fil, peg `CODEX_BIN` på den native `codex.exe`. Hvis Codex eller modellen fejler, går opgaven til `Stuck`; der bruges ingen skyfallback.
+3. I n8n: Importér `n8n/02b-start.json` og `n8n/04-collect-results.json`. Vælg **Header Auth** på begge HTTP-noder: navn `Authorization`, værdi `Bearer <RUNNER_TOKEN>`. Brug kun loopback eller en privat, autentificeret forbindelse. Standard-URL virker kun, hvis n8n kan nå runnerens loopback. Docker og Oracle har deres egen loopback. Publicér ikke runnerporten udadtil. Kør n8n lokalt på samme maskine eller opsæt en privat tunnel med en separat adgangskontrol, før workflowet aktiveres.
+4. Deaktivér det gamle `02 · Start an approved issue`, så det ikke tager opgaver manuelt ved siden af Basic B. Behold `01-refine` og `03-track` aktive, og aktivér de to nye workflows. `03-track` opdaterer efter review/merge som før.
+5. For et gammelt issue med `Building` (fx #9): Kontrollér, at der ikke allerede arbejdes manuelt på det. Fjern `Building`, og sæt `Approved` igen som ejer. Nye runder overtager ikke historiske `Building`-opgaver automatisk. Kør start-workflowet og derefter indsamlingen, eller vent på tidsplanen. Se efter `Your QA` og en PR, eller en forklarende kommentar med `Waiting for you` / `Stuck`.
 
-| Setting | Value |
-|---|---|
-| `GITHUB_OWNER` | GitHub login of the issue author and approver |
-| `GITHUB_REPO` | Repository name without the owner |
-| `GITHUB_TOKEN` | Token with read access to issues in that repository |
-| `RUNNER_TOKEN` | Separate random secret shared only with trusted callers |
-| `RUNNER_PORT` | Optional, defaults to 4174 |
-| `OLLAMA_BASE_URL` | Optional, defaults to http://127.0.0.1:11434 |
+## Udfald
 
-Generate a secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Start Ollama and check available models with `ollama list`. Run `npm.cmd run runner` on Windows or `npm run runner` elsewhere. The HTTP server listens on IPv4 loopback only. Stop it with Ctrl+C.
+- **done:** kræver ændrede filer og et push til `issue-N`; indsamleren finder eller opretter PR til `main`, så ejeren kan gennemgå den.
+- **question:** indsamleren poster spørgsmålet og sætter `Waiting for you`. Ejerens næste almindelige svar i samme issue genåbner godkendelsen. Kun ejerkommentarer medtages i næste forsøg.
+- **stuck:** indsamleren poster årsagen. Ejeren kan fjerne status og tilføje `Approved` for et nyt forsøg. Tid til checkout og agentkørsel har en samlet grænse på 30 minutter.
+- Et afbrudt run gemmes lokalt som en aktiv opgave; indsamleren rapporterer `Stuck` efter genstart, så ejeren kan gennemgå branchen før retry. Der må kun køre én runnerproces.
+- Runneren må som standard kun committe kode under `games/`. Specifikationen i test #9 skal derfor placere motivet dér. Kodeagenten får ikke GitHub-tokenet som miljøvariabel. Det er **ikke** Advanced Docker-isolation. Ingen automatisk ændring af fabrikkens egen kode, GitHub-workflows eller hemmeligheder.
 
-## Submit and poll
-
-In another PowerShell terminal, use the same runner secret. Replace 5 with an open, approved issue and select an installed model.
-
-```powershell
-$url = 'http://127.0.0.1:4174/runs'
-$headers = @{ Authorization = 'Bearer ' + (Read-Host 'Runner token') }
-$body = @{ issueNumber = 5; model = 'qwen3.5:4b' } | ConvertTo-Json
-$run = Invoke-RestMethod -Method Post -Uri $url -Headers $headers -ContentType 'application/json' -Body $body
-$run
-Invoke-RestMethod -Uri "$url/$($run.id)" -Headers $headers
-```
-
-Both endpoints require the bearer token. Keep it server-side when connecting AgentIsland. Pass the user's selected Ollama tag in `model` for each job.
-
-- `POST /runs` verifies the author, state and approval history directly with GitHub. Basic A uses the owner's account to replace `Approved` with `Building`, so both labels are supported. After verification the server returns HTTP 202 with `id`, `issueNumber`, `model` and `status` without waiting for Ollama or the agent.
-- `GET /runs/{id}` returns the current state. Poll through `checking` and `running`. Terminal states are `done`, `question` and `stuck`, with a `message`. The built-in simulation returns `done` after a successful check. Tests also simulate questions and failures.
-- The model must be local and support completion and tool calls. An unavailable or incompatible model ends the run as `stuck`. No downloads, model substitution or OpenAI calls occur.
-- Each issue and approval event identifies one run. Repeating the request returns HTTP 200 with the same ID, even after completion. A changed model for that approval or a different task while busy returns 409. A new approval event permits a new attempt.
-- Invalid input returns 400, invalid authentication 401, ineligible issues 403, unknown runs 404 and GitHub verification failures 502.
-
-Run one process. Its history and duplicate protection last until restart. Run `node --test tests/runner.test.mjs` to test with simulated services and no credentials, or `npm.cmd test` for the whole project.
+Lokale tests: `npm.cmd test`. De automatiske tests bruger falske GitHub-svar og en testagent; foretag en rigtig test fra n8n med din egen Ollama og GitHub-konfiguration, før du kalder Basic B demonstreret.

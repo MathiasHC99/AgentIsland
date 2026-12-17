@@ -32,7 +32,7 @@ export async function approvedIssue(number, env, fetchImpl = fetch) {
   }
   if (!approval?.id || !owned(approval.actor)) return null;
   if (labels[0] === 'Building' && !owned(building?.actor)) return null;
-  return { issue, approvalId: approval.id };
+  return { issue, approvalId: approval.id, approvedAt: approval.created_at };
 }
 
 export async function checkModel(model, env, fetchImpl = fetch) {

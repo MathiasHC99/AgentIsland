@@ -18,3 +18,6 @@ De tre workflows bruger GitHub Issues i `MathiasHC99/AgentIsland`. Hvert workflo
 | 03 · Track pull requests | Åbn en pull request fra `issue-N` i dette repository til `main`, med resumé og testresultater. Når PR’en er klar til gennemgang, sætter n8n **Your QA**. Giv feedback og sæt **Approved** igen ved behov. En merget PR eller et lukket issue giver **Done**. Brug gerne `Closes #N` i PR-beskrivelsen, så GitHub også lukker issuet ved merge. |
 
 Ekstra labels som `documentation` bevares ved et statusskift. Workflowet til fejlmail har sin egen webhook. Fejl i disse tre workflows kan ses under **Executions** i n8n.
+
+## Skift til Basic B
+Se [Basic B-runnerens opsætning](../src/runner/README.md). De nye workflows erstatter kun den manuelle start og tilføjer indsamling; forfining og tracking bruges fortsat.
