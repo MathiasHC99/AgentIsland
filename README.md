@@ -1,40 +1,14 @@
-# AgentIsland
+# AgentIsland og eksamensprojektet
 
-A small browser island where you can explore, post jobs, and let an AI team work on them.
+Projekterne har hver sin kode, dokumentation, testpakke og lokale `.env`. De deler Git-historik. Brug Node.js 24 til begge projekter.
 
-## Run locally
+| Fra roden | Funktion |
+| --- | --- |
+| `npm.cmd run dev` eller `npm.cmd start` | Start [øen](island/README.md) på http://localhost:4173 |
+| `npm.cmd run runner` | Start [eksamensprojektets runner](eksamensprojekt/README.md) på port 4174 som standard |
+| `npm.cmd test` | Test begge projekter |
+| `npm.cmd run build` | Byg øen til `dist/server/index.js` for Sites |
 
-Requires Node.js 18 or newer. No packages to install.
+Du kan også køre kommandoerne for hvert projekt fra dets mappe. Så gælder `npm.cmd test` kun det projekt, og øens build havner i `island/dist/server/`. Sites bruger fortsat `.openai/hosting.json` i roden.
 
-```sh
-npm run dev
-```
-
-Open http://localhost:4173. On PowerShell, use `npm.cmd` if `npm` is blocked by the script policy.
-
-## Use the island
-
-- Explore, add or paint land, and press **V** to enter first-person view. Use **WASD** to move and **E** to visit a station.
-- At the **Workbench**, post a job, choose a model, and select **Run with AI team**. Standalone HTML results can be previewed or downloaded.
-- Visit the **Spa** for ideas, **Helpdesk** for problems, **Showcase** for finished work, and **Noticeboard** for the project plan.
-
-Keep the tab open while the AI team works. Jobs and results are saved in this browser; terrain edits last for the current visit.
-
-## Configure AI and alerts
-
-Put local settings in the ignored `.env` file (see `.env.example`). Set `OPENAI_API_KEY` for OpenAI, or run Ollama locally to use an installed model. Restart the server after changing `.env`.
-
-Email alerts are optional. Set `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_TOKEN` for your existing n8n workflow. Configure the recipient address in n8n. The hosted Site uses its own runtime settings, not the local `.env`.
-
-## Software factory
-
-See the [Basic A workflows](n8n/README.md) and the [Basic B local runner](src/runner/README.md). The runner currently simulates the coding step.
-
-## Check and build
-
-```sh
-npm test
-npm run build
-```
-
-Source lives in `src/client/` and `src/server/`. `scripts/` handles packaging, `tests/` holds checks, and `TODO.md` seeds the Noticeboard. The build writes the ignored Sites Worker to `dist/server/`. Earlier planning notes are in [docs/](docs/README.md).
+Efter en frisk kloning skal du kopiere `.env.example` til `.env` i de projektmapper, du bruger. Øens n8n-webhook sender beskeder om job på øen. Eksamensprojektets n8n-workflows styrer GitHub-opgaver. Hvis begge projekter bruger samme Ollama-server, skal du angive dens adresse begge steder.

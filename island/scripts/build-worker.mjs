@@ -28,5 +28,6 @@ assets.push(['/todo-seed.js', { body: await createTodoSeed(), type: 'text/javasc
 const api = await readFile(new URL('src/server/api.mjs', root), 'utf8');
 const router = await readFile(new URL('src/server/worker.mjs', root), 'utf8');
 const main = 'export default createIslandWorker(handleAgentRequest, new Map(' + JSON.stringify(assets) + '));';
-await mkdir(new URL('dist/server/', root), { recursive: true });
-await writeFile(new URL('dist/server/index.js', root), [api, router, main].join('\n'));
+// npm runs in the package being built, including the repository's Sites entry point.
+await mkdir('dist/server', { recursive: true });
+await writeFile('dist/server/index.js', [api, router, main].join('\n'));

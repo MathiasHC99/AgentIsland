@@ -134,6 +134,14 @@ test('result grammar and allowed version-control paths',()=>{
   for(const path of ['.github/workflows/test.yml','src/runner/start.mjs','games/cat/.env','games/cat/a.key','games/cat/../.github/workflows/test.yml'])assert.ok(!canCommit(path));
 });
 
+test('the split repository restricts edits to the exam games folder',()=>{
+  const dir = 'eksamensprojekt/games/';
+  assert.ok(canCommit(dir+'chess/board.js', dir));
+  for (const path of ['games/a.js','island/games/a.js','eksamensprojekt/src/a.js',dir+'../.env',dir+'a.key']) {
+    assert.ok(!canCommit(path, dir));
+  }
+});
+
 test('the agent process is interrupted on deadline',async()=>{
   const {runCodex}=await import('../src/runner/coding-agent.mjs');
   await assert.rejects(runCodex(process.execPath,['-e','setInterval(() => {}, 1000)'],

@@ -1,5 +1,5 @@
 .artifacts/
-dist/server/
+**/dist/server/
 .env
 .env.*
 !.env.example
@@ -9,4 +9,4 @@ node_modules/
 *.log
 
 # Basic B run state (does not belong in source control)
-/.agentisland-factory/
+.agentisland-factory/
