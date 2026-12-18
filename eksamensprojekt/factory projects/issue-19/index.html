@@ -195,7 +195,11 @@
                 if (result.length === 0 && (options.uppercase || options.lowercase || options.numbers || options.special)) {
                     result.push(chars[Object.keys(chars)[Math.floor(Math.random() * Object.keys(chars).length)]]);
                 } else {
-                    let charIndex = Math.floor(Math.random() * passwordChars.length);
+                    let charIndex = 0;
+                    for (let j = 0; j < passwordChars.length && charIndex < availableChars.length; j++) {
+                        charIndex = Math.floor(availableChars[j] / chars["special"].length);
+                    }
+                    result.push(chars[charIndex % Object.keys(chars).length][charIndex]);
                     result.push(passwordChars[charIndex]);
                 }
             }
