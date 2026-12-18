@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Password Generator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            padding: 40px;
+            max-width: 450px;
+            width: 100%;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        .settings {
+            margin-bottom: 25px;
+        }
+        .setting-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        label {
+            font-weight: 600;
+            color: #555;
+            margin-right: 10px;
+            min-width: 80px;
+        }
+        input[type="range"] {
+            flex: 1;
+            min-width: 200px;
+        }
+        select {
+            padding: 8px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            margin-left: 10px;
+            margin-right: 15px;
+        }
+        .password-display {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 24px;
+            text-align: center;
+            word-break: break-all;
+            margin-bottom: 25px;
+            min-height: 36px;
+        }
+        .buttons {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            flex: 1;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        #generateBtn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        #generateBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102,126,234,0.4);
+        }
+        #copyBtn {
+            background: #e0e0e0;
+            color: #333;
+        }
+        #copyBtn:hover {
+            background: #d0d0d0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Password Generator</h1>
+        
+        <div class="settings">
+            <div class="setting-row">
+                <label>Length:</label>
+                <input type="range" id="lengthSlider" min="8" max="32" value="16">
+                <span id="lengthValue">16</span>
+            </div>
+            
+            <div class="setting-row">
+                <select id="uppercaseOption">
+                    <option value="on">Include uppercase</option>
+                    <option value="off" selected>Exclude uppercase</option>
+                </select>
+            </div>
+            
+            <div class="setting-row">
+                <select id="lowercaseOption">
+                    <option value="on" selected>Include lowercase</option>
+                    <option value="off">Exclude lowercase</option>
+                </div>
+            </div>
+            
+            <div class="setting-row">
+                <select id="numberOption">
+                    <option value="on" selected>Include numbers</option>
+                    <option value="off">Exclude numbers</option>
+                </div>
+            </div>
+            
+            <div class="setting-row">
+                <select id="specialOption">
+                    <option value="on" selected>Include special chars</option>
+                    <option value="off">Exclude special chars</option>
+                </div>
+            </div>
+        </div>
+        
+        <div class="password-display" id="passwordDisplay"></div>
+        
+        <div class="buttons">
+            <button id="generateBtn">Generate Password</button>
+            <button id="copyBtn">Copy to Clipboard</button>
+        </div>
+    </div>
+    
+    <script>
+        const chars = {
+            uppercase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+            lowercase: 'abcdefghijklmnopqrstuvwxyz',
+            numbers: '0123456789',
+            special: '!@#$%^&*()_+-=[]{}|;:,.<>?'
+        };
+        
+        const generatePassword = () => {
+            const length = document.getElementById('lengthSlider').value;
+            const options = {
+                uppercase: document.getElementById('uppercaseOption').value === 'on',
+                lowercase: document.getElementById('lowercaseOption').value === 'on',
+                numbers: document.getElementById('numberOption').value === 'on',
+                special: document.getElementById('specialOption').value === 'on'
+            };
+            
+            let passwordChars = '';
+            if (options.uppercase) {
+                for (let i = 0; i < chars.uppercase.length; i++) {
+                    passwordChars += chars.uppercase[i];
+                }
+            }
+            if (options.lowercase) {
+                for (let i = 0; i < chars.lowercase.length; i++) {
+                    passwordChars += chars.lowercase[i];
+                }
+            }
+            if (options.numbers) {
+                for (let i = 0; i < chars.numbers.length; i++) {
+                    passwordChars += chars.numbers[i];
+                }
+            }
+            if (options.special) {
+                for (let i = 0; i < chars.special.length; i++) {
+                    passwordChars += chars.special[i];
+                }
+            }
+            
+            const result = [];
+            let minIndex = Math.max(0, options.uppercase + options.lowercase + options.numbers + options.special);
+            for (let i = 0; i < length; i++) {
+                if (result.length === 0 && (options.uppercase || options.lowercase || options.numbers || options.special)) {
+                    result.push(chars[Object.keys(chars)[Math.floor(Math.random() * Object.keys(chars).length)]]);
+                } else {
+                    let charIndex = 0;
+                    for (let j = 0; j < passwordChars.length && charIndex < availableChars.length; j++) {
+                        charIndex = Math.floor(availableChars[j] / chars["special"].length);
+                    }
+                    result.push(chars[charIndex % Object.keys(chars).length][charIndex]);
+                    result.push(passwordChars[charIndex]);
+                }
+            }
+            
+            document.getElementById('passwordDisplay').textContent = result.join('');
+        };
+        
+        const copyToClipboard = () => {
+            const password = document.getElementById('passwordDisplay').textContent;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(password);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = password;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+            }
+            document.getElementById('copyBtn').textContent = 'Copied!';
+            setTimeout(() => {
+                document.getElementById('copyBtn').textContent = 'Copy to Clipboard';
+            }, 2000);
+        };
+        
+        document.getElementById('lengthSlider').addEventListener('input', () => {
+            const value = document.getElementById('lengthSlider').value;
+            document.getElementById('lengthValue').textContent = value;
+        });
+        
+        document.getElementById('generateBtn').addEventListener('click', generatePassword);
+        document.getElementById('copyBtn').addEventListener('click', copyToClipboard);
+    </script>
+</body>
+</html>
