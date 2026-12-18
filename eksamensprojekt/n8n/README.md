@@ -41,4 +41,4 @@ Opret disse labels i GitHub. Brug én status ad gangen. Tjek, om der allerede li
 
 I *Draft specification* skal modellen beskrive mål, opgave, afgrænsning, acceptkriterier og åbne spørgsmål. Afprøv 01 med et nyt `Ideas`-issue. Svar på et spørgsmål, og kontrollér, at næste udkast bruger svaret.
 
-Workflowtesten i [n8n-factory.test.mjs](../tests/n8n-factory.test.mjs) læser stadig `01-refine.json`. Mangler filen lokalt, stopper testen ved indlæsning. En bestået test af den gamle fil verificerer ikke den nye prompt.
+Workflowtesten i [n8n-factory.test.mjs](../tests/n8n-factory.test.mjs) læser den aktuelle 01-eksport. Kør `npm.cmd test` fra `eksamensprojekt/`.
