@@ -1,36 +1,30 @@
 # AgentIsland
 
-A small browser island where you can explore, post jobs, and let an AI team work on them.
+Her kan du udforske en ø og give opgaver til et AI-team. Øen kører uafhængigt af [eksamensprojektets softwarefabrik](../eksamensprojekt/README.md).
 
-## Run locally
+## Start lokalt
 
-Requires Node.js 18 or newer. No packages to install.
+Brug Node.js 24. Kør fra `island` i PowerShell.
 
-```sh
-npm run dev
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd run dev
 ```
 
-Open http://localhost:4173. On PowerShell, use `npm.cmd` if `npm` is blocked by the script policy.
+Åbn [localhost:4173](http://localhost:4173). Tryk **V** for førstepersonsperspektiv, bevæg dig med **WASD**, og tryk **E** ved en station.
 
-## Use the island
+## Prøv en opgave
 
-- Explore, add or paint land, and press **V** to enter first-person view. Use **WASD** to move and **E** to visit a station.
-- At the **Workbench**, post a job, choose a model, and select **Run with AI team**. Standalone HTML results can be previewed or downloaded.
-- Visit the **Spa** for ideas, **Helpdesk** for problems, **Showcase** for finished work, and **Noticeboard** for the project plan.
+1. Vælg en lokal model i Ollama, eller tilføj `OPENAI_API_KEY` i `.env`. Genstart serveren efter ændringer.
+2. Opret et job ved **Workbench**, vælg model og tryk **Run with AI team**.
+3. Hold fanen åben, mens teamet arbejder. Du kan se og hente selvstændige HTML-resultater.
 
-Keep the tab open while the AI team works. Jobs and results are saved in this browser; terrain edits last for the current visit.
+Job og resultater gemmes i browseren. Terrænændringer gælder kun for det aktuelle besøg.
 
-## Configure AI and alerts
+Du kan slå mailbeskeder til med `N8N_WEBHOOK_URL` og `N8N_WEBHOOK_TOKEN`. Vælg modtager i dit eget n8n-workflow. Den hostede udgave bruger sine egne indstillinger.
 
-Put local settings in the ignored `.env` file (see `.env.example`). Set `OPENAI_API_KEY` for OpenAI, or run Ollama locally to use an installed model. Restart the server after changing `.env`.
+## Udvikling
 
-Email alerts are optional. Set `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_TOKEN` for your existing n8n workflow. Configure the recipient address in n8n. The hosted Site uses its own runtime settings, not the local `.env`.
-
-## Check and build
-
-```sh
-npm test
-npm run build
-```
-
-Source lives in `src/client/` and `src/server/`. `scripts/` handles packaging, `tests/` holds checks, and `TODO.md` seeds the Noticeboard. The build writes the ignored Sites Worker to `dist/server/`. Earlier planning notes are in [docs/](docs/README.md).
+- `npm.cmd test` tester øen.
+- `npm.cmd run build` bygger til `island/dist/server/`, når du kører fra denne mappe.
+- [Projektnoter](docs/README.md) samler idéer og tidligere beslutninger.

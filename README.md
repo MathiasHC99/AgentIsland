@@ -1,14 +1,19 @@
 # AgentIsland og eksamensprojektet
 
-Projekterne har hver sin kode, dokumentation, testpakke og lokale `.env`. De deler Git-historik. Brug Node.js 24 til begge projekter.
+Repositoryet indeholder to selvstændige projekter. De deler Git-historik, men har hver sin opsætning og hver sin `.env`.
 
-| Fra roden | Funktion |
+| Projekt | Hvad kan du gøre? |
 | --- | --- |
-| `npm.cmd run dev` eller `npm.cmd start` | Start [øen](island/README.md) på http://localhost:4173 |
-| `npm.cmd run runner` | Start [eksamensprojektets runner](eksamensprojekt/README.md) på port 4174 som standard |
-| `npm.cmd test` | Test begge projekter |
-| `npm.cmd run build` | Byg øen til `dist/server/index.js` for Sites |
+| [Eksamensprojektet](eksamensprojekt/README.md) | Følg en opgave fra GitHub Issue til testet kodeforslag og manuel gennemgang. |
+| [AgentIsland](island/README.md) | Udforsk en ø i browseren, og giv opgaver til et AI-team. |
 
-Du kan også køre kommandoerne for hvert projekt fra dets mappe. Så gælder `npm.cmd test` kun det projekt, og øens build havner i `island/dist/server/`. Sites bruger fortsat `.openai/hosting.json` i roden.
+AgentIsland er endnu ikke brugerflade for eksamensprojektet. Opgaver i softwarefabrikken styres i GitHub.
 
-Efter en frisk kloning skal du kopiere `.env.example` til `.env` i de projektmapper, du bruger. Øens n8n-webhook sender beskeder om job på øen. Eksamensprojektets n8n-workflows styrer GitHub-opgaver. Hvis begge projekter bruger samme Ollama-server, skal du angive dens adresse begge steder.
+## Kom i gang
+
+Brug Node.js 24. Kommandoerne her køres fra roden i PowerShell.
+
+- **Softwarefabrikken** · Følg [opsætningen af runneren](eksamensprojekt/src/runner/README.md) og [importen i n8n](eksamensprojekt/n8n/README.md).
+- **Øen** · Kør `npm.cmd run dev`, og åbn [localhost:4173](http://localhost:4173).
+- **Begge testsuiter** · Kør `npm.cmd test`. Docker skal være startet til de isolerede kontroller.
+- **Byg øen til Sites** · Kør `npm.cmd run build`. Resultatet ligger i `dist/server/`.
