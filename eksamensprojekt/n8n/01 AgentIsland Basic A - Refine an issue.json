@@ -61,13 +61,7 @@
       "position": [
         224,
         0
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -122,13 +116,7 @@
       "position": [
         672,
         0
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -163,13 +151,7 @@
       "position": [
         1104,
         0
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -208,13 +190,7 @@
       "position": [
         1552,
         0
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -308,13 +284,7 @@
       "position": [
         2432,
         0
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -353,13 +323,7 @@
       "position": [
         2864,
         0
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -394,13 +358,7 @@
       "position": [
         3312,
         0
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -439,13 +397,7 @@
       "position": [
         3744,
         0
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -500,13 +452,7 @@
       "position": [
         704,
         320
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -541,13 +487,7 @@
       "position": [
         1184,
         320
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -586,16 +526,9 @@
       "position": [
         1664,
         320
-      ],
-      "credentials": {
-        "githubApi": {
-          "id": "aW9FO9TOdB0ZcNfI",
-          "name": "GitHub account"
-        }
-      }
+      ]
     }
   ],
-  "pinData": {},
   "connections": {
     "Poll every three minutes": {
       "main": [
@@ -852,17 +785,10 @@
       ]
     }
   },
-  "active": true,
+  "active": false,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
     "availableInMCP": true
-  },
-  "versionId": "b463cf9e-5a4a-4eb9-93b0-c20564073e79",
-  "meta": {
-    "instanceId": "b15855368fd24a940643a4ae0c6fc6b357e445ee0f4ae7c95a4b13b232d7dfa7"
-  },
-  "nodeGroups": [],
-  "id": "CYPN2YADnPLRp9vq",
-  "tags": []
+  }
 }
