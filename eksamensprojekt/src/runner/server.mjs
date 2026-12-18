@@ -13,7 +13,7 @@ async function readTask(req) {
   try { return JSON.parse(body); } catch { return null; }
 }
 
-export function createRunner({ env, agent, fetchImpl = fetch, automated = false }) {
+export function createRunner({ env, agent, fetchImpl = fetch, automated = false, verifyModel = checkModel }) {
   if (!env.RUNNER_TOKEN?.trim()) throw new Error('Set RUNNER_TOKEN before starting the runner.');
   const expected = Buffer.from('Bearer ' + env.RUNNER_TOKEN.trim());
   const runs = new Map();
@@ -23,7 +23,7 @@ export function createRunner({ env, agent, fetchImpl = fetch, automated = false 
   async function execute(run, approval) {
     const {issue} = approval;
     try {
-      const problem = await checkModel(run.model, env, fetchImpl);
+      const problem = await verifyModel(run.model, env, fetchImpl);
       if (problem) {
         run.status = 'stuck';
         run.message = problem;

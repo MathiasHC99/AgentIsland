@@ -165,6 +165,7 @@ export function makeCodingAgent(env, {runFile = exec, launch = runCodex,
             timeout:Math.max(1,left())});
       } catch (error) {
         return {status:'stuck',message:(!left() || error.code==='ETIMEDOUT') ? 'The coding agent exceeded the 30-minute limit.' :
+          env.AGENT_MODE==='docker' ? 'Docker agent failed. Run npm run docker:check on the runner host.' :
           error.code === 'ENOENT' ? 'Codex CLI not found; set CODEX_BIN to its executable.' : 'Codex exited without a usable result; check the local setup and model.'};
       }
       let raw = '', result;
