@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-const source = name => readFileSync(new URL('../games/chess/' + name + '.js', import.meta.url), 'utf8');
+const source = name => readFileSync(new URL('../factory projects/chess/' + name + '.js', import.meta.url), 'utf8');
 const rules = {};
 runInNewContext(source('rules'), rules);
 const { newBoard, legalMoves, afterMove, inCheck } = rules;

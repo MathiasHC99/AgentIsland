@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { approvedIssue, checkModel } from './checks.mjs';
-import { createFactory } from './factory.mjs';
+import { approvedTask } from './factory.mjs';
 
 async function readTask(req) {
   let body = '';
@@ -13,19 +13,27 @@ async function readTask(req) {
   try { return JSON.parse(body); } catch { return null; }
 }
 
-export function createRunner({ env, agent, fetchImpl = fetch, automated = false, stateFile }) {
+export function createRunner({ env, agent, fetchImpl = fetch, automated = false }) {
   if (!env.RUNNER_TOKEN?.trim()) throw new Error('Set RUNNER_TOKEN before starting the runner.');
   const expected = Buffer.from('Bearer ' + env.RUNNER_TOKEN.trim());
   const runs = new Map();
   const attempts = new Map();
   let busy = false;
 
-  async function execute(run, issue, task) {
+  async function execute(run, approval) {
+    const {issue} = approval;
     try {
       const problem = await checkModel(run.model, env, fetchImpl);
       if (problem) {
         run.status = 'stuck';
         run.message = problem;
+        return;
+      }
+      run.status = 'preparing';
+      const task = automated ? await approvedTask(approval,env,fetchImpl) : undefined;
+      if (automated && !task) {
+        run.status='stuck';
+        run.message='No approved specification found. Return this issue to refinement.';
         return;
       }
       run.status = 'running';
@@ -45,11 +53,12 @@ export function createRunner({ env, agent, fetchImpl = fetch, automated = false,
     }
   }
 
-  async function startTask(issueNumber, model, task) {
+  async function startTask(issueNumber, model, approvalId) {
     let approved;
     try { approved = await approvedIssue(issueNumber, env, fetchImpl); }
     catch { return {code:502,error:'Could not verify issue approval with GitHub.'}; }
-    if (!approved) return {code:403,error:'Expected an open, owner-authored and approved issue.'};
+    if (!approved || (automated && (approved.approvalId!==approvalId ||
+        !approved.issue.labels.some(l=>l.name==='Building')))) return {code:403,error:'Expected an open, owner-authored and approved issue.'};
     const key = issueNumber + ':' + approved.approvalId;
     const previous = attempts.get(key);
     if (previous) return previous.model === model ? {code:200,run:previous} :
@@ -59,11 +68,10 @@ export function createRunner({ env, agent, fetchImpl = fetch, automated = false,
     busy = true;
     runs.set(run.id, run);
     attempts.set(key, run);
-    void execute(run, approved.issue, task);
+    void execute(run, approved);
     return {code:202,run};
   }
-  const factory = automated && createFactory({env,fetchImpl,startTask,getRun:id=>runs.get(id),stateFile});
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     function send(code, body) {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(body));
@@ -72,12 +80,10 @@ export function createRunner({ env, agent, fetchImpl = fetch, automated = false,
     if (token.length !== expected.length || !timingSafeEqual(token, expected)) {
       return send(401, { error: 'Runner token required.' });
     }
-    if (factory && req.method === 'POST' && ['/factory/start','/factory/collect'].includes(req.url)) {
-      try { return send(200, await factory(req.url.slice('/factory/'.length))); }
-      catch (error) {
-        console.error('Factory step failed:', error.message);
-        return send(502, {error:'Factory step failed; check the runner log.'});
-      }
+    if (automated && req.method==='GET' && req.url==='/health') return send(200,{busy});
+    const match = req.url.match(/^\/results\/(\d+)\/(\d+)$/);
+    if (automated && req.method==='GET' && match) {
+      return send(200, attempts.get(match[1]+':'+match[2]) ?? {status:'missing'});
     }
     if (req.method === 'GET' && req.url.startsWith('/runs/')) {
       const run = runs.get(req.url.slice('/runs/'.length));
@@ -85,13 +91,15 @@ export function createRunner({ env, agent, fetchImpl = fetch, automated = false,
     }
     if (req.method !== 'POST' || req.url !== '/runs') return send(404, { error: 'Unknown route.' });
     const task = await readTask(req).catch(() => null);
-    const { issueNumber, model } = task ?? {};
+    const { issueNumber, approvalId } = task ?? {};
+    const model = automated ? env.FACTORY_MODEL : task?.model;
+    if (automated && !Number.isSafeInteger(approvalId)) return send(400,{error:'Missing approvalId.'});
     if (!Number.isSafeInteger(issueNumber) || issueNumber < 1 || typeof model !== 'string'
         || !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/.test(model)) {
       return send(400, { error: 'Provide a positive issueNumber and an Ollama model.' });
     }
-    if (automated) return send(405, {error:'Use the n8n factory endpoints in automated mode.'});
-    const result = await startTask(issueNumber, model);
+    const result = await startTask(issueNumber, model, approvalId);
     return send(result.code, result.run ?? {error:result.error});
   });
+  return server;
 }

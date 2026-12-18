@@ -20,4 +20,4 @@ De tre workflows bruger GitHub Issues i `MathiasHC99/AgentIsland`. Hvert workflo
 Ekstra labels som `documentation` bevares ved et statusskift. Workflowet til fejlmail har sin egen webhook. Fejl i disse tre workflows kan ses under **Executions** i n8n.
 
 ## Skift til Basic B
-Se [Basic B-runnerens opsætning](../src/runner/README.md). De nye workflows erstatter kun den manuelle start og tilføjer indsamling; forfining og tracking bruges fortsat.
+Importér de opdaterede 01, 02B, 03 og 04. Deaktivér den manuelle 02 og tidligere kopier. Følg [opsætningen af runner og n8n](../src/runner/README.md) før aktivering.

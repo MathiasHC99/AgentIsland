@@ -1,0 +1,18 @@
+[Unit]
+Description=Private n8n bridge to the AgentIsland reverse SSH tunnel
+After=docker.service network-online.target
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=exec
+User=nobody
+ExecStartPre=+/bin/sh -ec 'test "$(/usr/bin/docker inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{.Gateway}}{{end}}" n8n-starter-n8n-1)" = "172.18.0.3 172.18.0.1"'
+ExecStartPre=+/bin/sh -ec '/usr/sbin/iptables -w -C INPUT -p tcp -s 172.18.0.3/32 -d 172.18.0.1 --dport 4174 -j ACCEPT || /usr/sbin/iptables -w -I INPUT 1 -p tcp -s 172.18.0.3/32 -d 172.18.0.1 --dport 4174 -j ACCEPT'
+ExecStart=/usr/bin/socat TCP4-LISTEN:4174,bind=172.18.0.1,reuseaddr,fork,range=172.18.0.3/32 TCP4:127.0.0.1:4174
+ExecStopPost=-+/usr/sbin/iptables -w -D INPUT -p tcp -s 172.18.0.3/32 -d 172.18.0.1 --dport 4174 -j ACCEPT
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

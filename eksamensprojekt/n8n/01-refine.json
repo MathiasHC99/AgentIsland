@@ -68,7 +68,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows = $input.all().flatMap(item => item.json.body);\nreturn rows.filter(issue => isOwned(issue) && statesOf(issue).length === 1 &&\n  ['Ideas', 'Refining', 'Ready for approval'].includes(statesOf(issue)[0])).map(issue => ({json: issue}));"
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows = $input.all().flatMap(item => item.json.body);\nreturn rows.filter(issue => isOwned(issue) && statesOf(issue).length === 1 &&\n  ['Ideas', 'Refining', 'Ready for approval'].includes(statesOf(issue)[0])).map(issue => ({json: issue}));"
       },
       "id": "66f1a000-0000-4000-8000-000000000003",
       "name": "Select issues for refinement",
@@ -126,7 +126,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows = $input.all().flatMap(item => item.json.body);\nconst markerPrefix = '<!-- agentisland:refine:';\nconst candidates = [];\nfor (const {json: issue} of $('Select issues for refinement').all()) {\n  const discussion = rows.filter(c => c.issue_url === issue.url && c.user.login.toLowerCase() === 'mathiashc99')\n    .sort((a, b) => a.id - b.id);\n  const drafts = discussion.filter(c => c.body.startsWith(markerPrefix));\n  const replies = discussion.filter(c => !c.body.startsWith(markerPrefix));\n  const lastReply = replies.at(-1)?.id || 0;\n  const marker = markerPrefix + issue.number + ':' + lastReply + ' -->';\n  const posted = drafts.some(c => c.body.startsWith(marker));\n  const from = statesOf(issue);\n  if (from[0] === 'Ready for approval' && (posted || !lastReply)) continue;\n  candidates.push({json: {number: issue.number, issueState: 'open', from, to: 'Refining', posted, marker,\n    task: {title: issue.title, description: issue.body || '', previousDraft: drafts.at(-1)?.body || '',\n      ownerFeedback: replies.filter(c => c.id > Number(drafts.at(-1)?.body.match(/^<!-- agentisland:refine:\\d+:(\\d+) -->/)?.[1] || 0)).map(c => c.body)}}});\n}\nreturn candidates.slice(0, 1);"
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows = $input.all().flatMap(item => item.json.body);\nconst markerPrefix = '<!-- agentisland:refine:';\nconst candidates = [];\nfor (const {json: issue} of $('Select issues for refinement').all()) {\n  const discussion = rows.filter(c => c.issue_url === issue.url && c.user.login.toLowerCase() === 'mathiashc99')\n    .sort((a, b) => a.id - b.id);\n  const drafts = discussion.filter(c => c.body.startsWith(markerPrefix));\n  const replies = discussion.filter(c => !c.body.startsWith(markerPrefix));\n  const lastReply = replies.at(-1)?.id || 0;\n  const marker = markerPrefix + issue.number + ':' + lastReply + ' -->';\n  const posted = drafts.some(c => c.body.startsWith(marker));\n  const from = statesOf(issue);\n  if (from[0] === 'Ready for approval' && (posted || !lastReply)) continue;\n  candidates.push({json: {number: issue.number, issueState: 'open', from, to: 'Refining', posted, marker,\n    task: {title: issue.title, description: issue.body || '', previousDraft: drafts.at(-1)?.body || '',\n      ownerFeedback: replies.filter(c => c.id > Number(drafts.at(-1)?.body.match(/^<!-- agentisland:refine:\\d+:(\\d+) -->/)?.[1] || 0)).map(c => c.body)}}});\n}\nreturn candidates.slice(0, 1);"
       },
       "id": "66f1a000-0000-4000-8000-000000000005",
       "name": "Plan refinement",
@@ -162,7 +162,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nreturn $input.all().flatMap((item, index) => {\n  const issue = item.json;\n  const plan = $('Plan refinement').itemMatching(index).json;\n  const current = statesOf(issue);\n  if (!isOwned(issue) || issue.number !== plan.number || issue.state !== plan.issueState ||\n      current.length !== plan.from.length || !current.every(state => plan.from.includes(state))) return [];\n  \n  return [{json: {...plan, labels: [...labelsOf(issue).filter(label => !states.includes(label)), plan.to]}, pairedItem: {item: index}}];\n});"
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nreturn $input.all().flatMap((item, index) => {\n  const issue = item.json;\n  const plan = $('Plan refinement').itemMatching(index).json;\n  const current = statesOf(issue);\n  if (!isOwned(issue) || issue.number !== plan.number || issue.state !== plan.issueState ||\n      current.length !== plan.from.length || !current.every(state => plan.from.includes(state))) return [];\n  \n  return [{json: {...plan, labels: [...labelsOf(issue).filter(label => !states.includes(label)), plan.to]}, pairedItem: {item: index}}];\n});"
       },
       "id": "66f1a000-0000-4000-8000-000000000007",
       "name": "Check current state for refinement",
@@ -296,7 +296,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nreturn $input.all().flatMap((item, index) => {\n  const issue = item.json;\n  const plan = $('Prepare draft comment').itemMatching(index).json;\n  const current = statesOf(issue);\n  if (!isOwned(issue) || issue.number !== plan.number || issue.state !== plan.issueState ||\n      current.length !== plan.from.length || !current.every(state => plan.from.includes(state))) return [];\n  \n  return [{json: {...plan, labels: [...labelsOf(issue).filter(label => !states.includes(label)), plan.to]}, pairedItem: {item: index}}];\n});"
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nreturn $input.all().flatMap((item, index) => {\n  const issue = item.json;\n  const plan = $('Prepare draft comment').itemMatching(index).json;\n  const current = statesOf(issue);\n  if (!isOwned(issue) || issue.number !== plan.number || issue.state !== plan.issueState ||\n      current.length !== plan.from.length || !current.every(state => plan.from.includes(state))) return [];\n  \n  return [{json: {...plan, labels: [...labelsOf(issue).filter(label => !states.includes(label)), plan.to]}, pairedItem: {item: index}}];\n});"
       },
       "id": "66f1a000-0000-4000-8000-000000000013",
       "name": "Check current state for comment",
@@ -371,7 +371,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nreturn $input.all().flatMap((item, index) => {\n  const issue = item.json;\n  const plan = $('Plan handoff').itemMatching(index).json;\n  const current = statesOf(issue);\n  if (!isOwned(issue) || issue.number !== plan.number || issue.state !== plan.issueState ||\n      current.length !== plan.from.length || !current.every(state => plan.from.includes(state))) return [];\n  \n  return [{json: {...plan, labels: [...labelsOf(issue).filter(label => !states.includes(label)), plan.to]}, pairedItem: {item: index}}];\n});"
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nreturn $input.all().flatMap((item, index) => {\n  const issue = item.json;\n  const plan = $('Plan handoff').itemMatching(index).json;\n  const current = statesOf(issue);\n  if (!isOwned(issue) || issue.number !== plan.number || issue.state !== plan.issueState ||\n      current.length !== plan.from.length || !current.every(state => plan.from.includes(state))) return [];\n  \n  return [{json: {...plan, labels: [...labelsOf(issue).filter(label => !states.includes(label)), plan.to]}, pairedItem: {item: index}}];\n});"
       },
       "id": "66f1a000-0000-4000-8000-000000000017",
       "name": "Check current state for handoff",
@@ -407,6 +407,139 @@
         3740,
         0
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows=$input.all().flatMap(i=>i.json.body);\nreturn rows.filter(i=>isOwned(i)&&statesOf(i).join()==='Waiting for you').map(json=>({json}));"
+      },
+      "id": "42824212-01c8-4e54-8258-84f2443549d8",
+      "name": "Waiting issues",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/comments?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "eb4e5e0d-0b8d-4327-97ac-9783903eea7f",
+      "name": "Read answers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const own=u=>u?.login?.toLowerCase()==='mathiashc99';\nconst byIssue=new Map();\nfor(const [i,item] of $input.all().entries()){\n const number=$('Waiting issues').itemMatching(i).json.number;\n byIssue.set(number,[...(byIssue.get(number)||[]),...item.json.body]);\n}\nconst plans=[];\nfor(const [number,comments] of byIssue){\n const q=comments.findLast(c=>own(c.user)&&c.body?.startsWith('<!-- agentisland:basic-b:question:'));\n if(q && comments.some(c=>own(c.user)&&c.id>q.id&&c.body?.trim()&&!c.body.trimStart().startsWith('<!-- agentisland:')))\n   plans.push({json:{number,to:'Approved'}});\n}\nreturn plans;"
+      },
+      "id": "871db50f-439d-43ae-b1aa-554e5a896435",
+      "name": "Owner replied",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "ac204298-479f-426d-99c5-a069a2e6f16b",
+      "name": "Refresh waiting issue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('Owner replied').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Waiting for you')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),plan.to]},pairedItem:{item:i}}];\n});"
+      },
+      "id": "47d85aae-14d9-4096-a430-8c06807dfee9",
+      "name": "Check waiting state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {labels: $json.labels} }}"
+      },
+      "id": "c37872f5-d98e-464a-825b-d33d20c5d7f5",
+      "name": "Resume after owner reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1660,
+        320
+      ]
     }
   ],
   "connections": {
@@ -426,6 +559,11 @@
         [
           {
             "node": "Select issues for refinement",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Waiting issues",
             "type": "main",
             "index": 0
           }
@@ -598,6 +736,61 @@
         [
           {
             "node": "Set Ready for approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Waiting issues": {
+      "main": [
+        [
+          {
+            "node": "Read answers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read answers": {
+      "main": [
+        [
+          {
+            "node": "Owner replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Owner replied": {
+      "main": [
+        [
+          {
+            "node": "Refresh waiting issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh waiting issue": {
+      "main": [
+        [
+          {
+            "node": "Check waiting state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check waiting state": {
+      "main": [
+        [
+          {
+            "node": "Resume after owner reply",
             "type": "main",
             "index": 0
           }

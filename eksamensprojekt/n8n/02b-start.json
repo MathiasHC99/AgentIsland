@@ -1,5 +1,5 @@
 {
-  "name": "02B \u00b7 Start approved task",
+  "name": "02B · Start approved task",
   "nodes": [
     {
       "parameters": {
@@ -7,7 +7,7 @@
           "interval": [
             {
               "field": "minutes",
-              "minutesInterval": 3
+              "minutesInterval": 1
             }
           ]
         }
@@ -23,8 +23,124 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "http://127.0.0.1:4174/factory/start",
+        "method": "GET",
+        "url": "https://api.github.com/repos/MathiasHC99/AgentIsland/issues?state=open&per_page=100&sort=created&direction=asc",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "66f1a000-0000-4000-8000-000000000002",
+      "name": "Read repository issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows=$input.all().flatMap(i=>i.json.body);\nconst issues=rows.filter(isOwned);\nif(issues.some(i=>statesOf(i).includes('Building')))return [];\nreturn issues.filter(i=>statesOf(i).join()==='Approved').map(json=>({json}));"
+      },
+      "id": "51773c0d-d972-4943-81e5-3217f5c7da81",
+      "name": "Find approved issues",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/events?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "66f1a000-0000-4000-8000-000000000004",
+      "name": "Read approval history",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst history = new Map();\nfor (const [index, item] of $input.all().entries()) {\n  const issue = $('Find approved issues').itemMatching(index).json;\n  const events = history.get(issue.number) || [];\n  events.push(...item.json.body);\n  history.set(issue.number, events);\n}\nconst approved = [];\nfor (const {json: issue} of $('Find approved issues').all()) {\n  const last = history.get(issue.number)?.filter(e => ['labeled', 'unlabeled'].includes(e.event) && e.label?.name === 'Approved')\n    .sort((a, b) => a.id - b.id).at(-1);\n  if (last?.event === 'labeled' && last.actor?.login.toLowerCase() === 'mathiashc99') {\n    approved.push({approvalId:last.id, time: last.created_at, number: issue.number, from: statesOf(issue), to: 'Building', issueState: 'open'});\n  }\n}\napproved.sort((a, b) => a.time.localeCompare(b.time) || a.number - b.number);\nreturn approved.slice(0, 1).map(plan => ({json: plan}));"
+      },
+      "id": "e40a66b9-be0c-421d-baf5-5d5c4e0deec6",
+      "name": "Verify owner approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://172.18.0.1:4174/health",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -36,12 +152,127 @@
           }
         }
       },
-      "id": "1ab96e31-5016-4448-b648-83ef642a7019",
-      "name": "Call local runner",
+      "id": "e6bdb0df-7449-4d46-aea1-0ffd6eb66123",
+      "name": "Check runner",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        250,
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.first().json.busy===false ? [{json:$('Verify owner approval').first().json}] : [];"
+      },
+      "id": "d5fd0c7e-7886-4996-9b60-874d6e5f16a5",
+      "name": "Require free slot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "07930a87-4072-4f57-bf27-f2178e7d776e",
+      "name": "Refresh approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('Require free slot').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Approved')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),plan.to]},pairedItem:{item:i}}];\n});"
+      },
+      "id": "dc72f4d0-144a-426e-b630-1ca67dbc0669",
+      "name": "Check approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {labels: $json.labels} }}"
+      },
+      "id": "513f28a8-2db0-4f69-99b2-9bb0075538ac",
+      "name": "Set Building",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:$('Check approval').first().json}];"
+      },
+      "id": "c684224d-9256-4f88-98c8-9f0e4179649a",
+      "name": "One job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.18.0.1:4174/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 45000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {issueNumber:$json.number,approvalId:$json.approvalId} }}"
+      },
+      "id": "fe59c37c-9c30-4a6a-ab5c-b5df00cc2504",
+      "name": "Start agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
         0
       ]
     }
@@ -51,7 +282,117 @@
       "main": [
         [
           {
-            "node": "Call local runner",
+            "node": "Read repository issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read repository issues": {
+      "main": [
+        [
+          {
+            "node": "Find approved issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find approved issues": {
+      "main": [
+        [
+          {
+            "node": "Read approval history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read approval history": {
+      "main": [
+        [
+          {
+            "node": "Verify owner approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify owner approval": {
+      "main": [
+        [
+          {
+            "node": "Check runner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check runner": {
+      "main": [
+        [
+          {
+            "node": "Require free slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require free slot": {
+      "main": [
+        [
+          {
+            "node": "Refresh approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh approval": {
+      "main": [
+        [
+          {
+            "node": "Check approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check approval": {
+      "main": [
+        [
+          {
+            "node": "Set Building",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Building": {
+      "main": [
+        [
+          {
+            "node": "One job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One job": {
+      "main": [
+        [
+          {
+            "node": "Start agent",
             "type": "main",
             "index": 0
           }

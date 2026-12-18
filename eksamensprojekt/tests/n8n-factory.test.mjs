@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const workflows = ['01-refine', '02-start', '03-track'].map(file =>
+const workflows = ['01-refine', '02-start', '03-track', '02b-start', '04-collect-results'].map(file =>
   JSON.parse(readFileSync(new URL('../n8n/' + file + '.json', import.meta.url), 'utf8')));
 const [refine, start, track] = workflows;
 const owner = { login: 'MathiasHC99' };
@@ -96,4 +96,38 @@ test('review follows the issue branch and completion follows a merge or issue cl
   assert.deepEqual(match(issue('Your QA'), [{ ...pr, state: 'closed' }]), []);
   assert.equal(match(issue('Your QA'), [{ ...pr, merged_at: '2026-12-02' }])[0].to, 'Done');
   assert.equal(match(issue('Ideas', { state: 'closed' }), [])[0].to, 'Done');
+});
+
+const [,,,dispatch,collect] = workflows;
+test('Basic B dispatches one approved job over the private gateway and blocks on Building',()=>{
+  for(const w of [dispatch,collect]){
+    for(const node of w.nodes){
+      if(node.parameters.jsCode) new Function('$input','$',node.parameters.jsCode);
+      if(node.parameters.genericAuthType==='httpHeaderAuth')
+        assert.match(node.parameters.url,/^=?http:\/\/172\.18\.0\.1:4174\//);
+    }
+  }
+  assert.equal(run(dispatch,'Find approved issues',[{body:[issue('Approved'),issue('Building')]}]).length,0);
+  const eligible=run(dispatch,'Find approved issues',[{body:[issue('Approved')]}]);
+  const [plan]=run(dispatch,'Verify owner approval',[{body:[{event:'labeled',id:71,created_at:'2026',actor:owner,label:{name:'Approved'}}]}],
+    {'Find approved issues':eligible});
+  assert.equal(plan.approvalId,71);
+  assert.equal(plan.to,'Building');
+});
+test('Basic B opens the matching PR, handles questions, failure and owner-only resumption',()=>{
+  const plan={number:7,approvalId:71,built:'2026-01-01'};
+  const outcome=status=>run(collect,'Plan outcome',[{status,message:'summary',branch:'issue-7'}],{'Match approval':[plan]})[0];
+  assert.equal(outcome('running'),undefined);
+  assert.equal(outcome('stuck').to,'Stuck');
+  const q=outcome('question');
+  assert.equal(q.to,'Waiting for you');
+  const resume=user=>run(refine,'Owner replied',[{body:[{user:owner,id:1,body:q.tag},{user,id:2,body:'blue'}]}],{'Waiting issues':[issue('Waiting for you')]});
+  assert.equal(resume({login:'guest'}).length,0);
+  assert.equal(resume(owner)[0].to,'Approved');
+  const ok=outcome('done');
+  assert.equal(ok.to,'Your QA');
+  const [pr]=run(collect,'Prepare PR',[{body:[]}],{'Successful build':[ok],'Refresh build':[issue('Building')]});
+  assert.equal(pr.payload.head,'issue-7');
+  assert.equal(pr.payload.base,'main');
+  assert.match(pr.payload.body,/Closes #7/);
 });

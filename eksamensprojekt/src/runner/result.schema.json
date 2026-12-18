@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "message", "edits"],
+  "properties": {
+    "status": { "type": "string", "enum": ["done", "question", "stuck"] },
+    "message": { "type": "string" },
+    "edits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "search", "replace"],
+        "properties": {
+          "path": {"type": "string"},
+          "search": {"type": "string"},
+          "replace": {"type": "string"}
+        }
+      }
+    }
+  }
+}

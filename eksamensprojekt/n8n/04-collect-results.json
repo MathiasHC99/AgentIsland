@@ -1,5 +1,5 @@
 {
-  "name": "04 \u00b7 Collect runner result",
+  "name": "04 · Collect runner result",
   "nodes": [
     {
       "parameters": {
@@ -23,8 +23,124 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "http://127.0.0.1:4174/factory/collect",
+        "method": "GET",
+        "url": "https://api.github.com/repos/MathiasHC99/AgentIsland/issues?state=open&per_page=100&sort=created&direction=asc",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "66f1a000-0000-4000-8000-000000000002",
+      "name": "Read repository issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\nconst rows=$input.all().flatMap(i=>i.json.body);\nreturn rows.filter(i=>isOwned(i)&&statesOf(i).join()==='Building').slice(0,1).map(json=>({json}));"
+      },
+      "id": "a97a4b48-ef1b-4d7e-be4e-4f8051ffaef5",
+      "name": "Active build",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/events?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "f036752e-3348-49c8-8310-ba7aceeabdf9",
+      "name": "Read build history",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows=$input.all().flatMap(i=>i.json.body);\nconst own=u=>u?.login?.toLowerCase()==='mathiashc99';\nconst labels=rows.filter(e=>e.event==='labeled');\nconst approval=labels.findLast(e=>e.label.name==='Approved');\nconst build=labels.findLast(e=>e.label.name==='Building');\nif(!approval||!build||!own(approval.actor)||!own(build.actor)||approval.id>=build.id)return [];\nreturn [{json:{number:$('Active build').first().json.number,approvalId:approval.id,built:build.created_at}}];"
+      },
+      "id": "e272a9a6-e778-4c6c-92f9-2e9e12ff6c9f",
+      "name": "Match approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://172.18.0.1:4174/results/{{ $json.number }}/{{ $json.approvalId }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -36,13 +152,406 @@
           }
         }
       },
-      "id": "0b7b9ffb-a12f-4fe8-a2b5-5fbdbb3a2846",
-      "name": "Call local runner",
+      "id": "22fdd0de-eb12-4295-882e-b34c6d23f30d",
+      "name": "Fetch result",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        250,
+        1200,
         0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const run=$input.first().json;\nconst plan=$('Match approval').first().json;\nif(run.status==='missing' && Date.now()-Date.parse(plan.built)<120000)return [];\nif(['checking','preparing','running'].includes(run.status))return [];\nconst ok=run.status==='done'&&run.branch==='issue-'+plan.number;\nconst to=ok?'Your QA':run.status==='question'?'Waiting for you':'Stuck';\nconst tag='<!-- agentisland:basic-b:'+(to==='Waiting for you'?'question':'stuck')+':'+plan.approvalId+' -->';\nreturn [{json:{...plan,to,tag,message:run.message||'No runner result. Check the branch and runner before retrying.'}}];"
+      },
+      "id": "6cce37fe-b4a8-44c2-8fda-aa854b65af35",
+      "name": "Plan outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "09cfb73d-b8d5-44f2-bdd8-2e8c9ace2ba6",
+      "name": "Refresh build",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('Plan outcome').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Building')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),plan.to]},pairedItem:{item:i}}];\n});"
+      },
+      "id": "e74f75e7-e1a2-4a54-94dc-8897eb2fbaef",
+      "name": "Check build",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter(i=>i.json.to==='Your QA');"
+      },
+      "id": "f8ce6fc5-2a88-4131-a2fd-85fe22d98e05",
+      "name": "Successful build",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/pulls?state=open&base=main&head=MathiasHC99:issue-{{ $json.number }}&per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "fd070731-362d-4628-ab1f-75ddbfcf5b16",
+      "name": "Find open PR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows=$input.all().flatMap(i=>i.json.body);\nconst plan=$('Successful build').first().json;\nconst issue=$('Refresh build').first().json;\nconst pr=rows.find(p=>p.head?.repo?.full_name?.toLowerCase()==='mathiashc99/agentisland'&&p.head.ref==='issue-'+plan.number);\nconst body='Closes #'+plan.number+'\\n\\n**Agent summary**\\n\\n'+plan.message;\nreturn [{json:{...plan,pr:pr?.number||null,payload:pr?{body:(pr.body||'')+'\\n\\n'+body}:{body,title:'Issue #'+plan.number+': '+issue.title.slice(0,180),head:'issue-'+plan.number,base:'main'}}}];"
+      },
+      "id": "171c0dab-f30a-4bf4-a604-34fbf7c154c7",
+      "name": "Prepare PR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.pr ? 'PATCH' : 'POST' }}",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/pulls{{ $json.pr ? '/' + $json.pr : '' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}"
+      },
+      "id": "9ece609c-05ea-4ee7-b946-06e43a263e88",
+      "name": "Open or update PR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:$('Successful build').first().json}];"
+      },
+      "id": "731f7200-3912-4199-a6e1-9189a95575d1",
+      "name": "PR ready",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "ceb1a193-4fd3-411a-8f66-1e0041813db3",
+      "name": "Refresh after PR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('PR ready').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Building')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),plan.to]},pairedItem:{item:i}}];\n});"
+      },
+      "id": "0ee5221f-6d8e-4b53-ae70-28b3475e6ade",
+      "name": "Check QA transition",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {labels: $json.labels} }}"
+      },
+      "id": "380e2974-7bdb-4ce8-87a4-2eadf8599355",
+      "name": "Set Your QA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter(i=>i.json.to!=='Your QA');"
+      },
+      "id": "ced8b64d-65bb-40e6-8bfe-fd55df1f0d83",
+      "name": "Question or failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/comments?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length < 100 }}"
+            }
+          }
+        }
+      },
+      "id": "d2f1c1d0-c859-4d24-9932-f4c7853b3c20",
+      "name": "Read earlier reports",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows=$input.all().flatMap(i=>i.json.body);\nconst own=u=>u?.login?.toLowerCase()==='mathiashc99';\nconst plan=$('Question or failure').first().json;\nconst prior=rows.find(c=>own(c.user)&&c.body?.startsWith(plan.tag));\nreturn [{json:{...plan,prior:prior?.id||null,body:plan.tag+'\\n\\n'+plan.message}}];"
+      },
+      "id": "07268b21-34c1-4ba5-9439-09384bcbfaf1",
+      "name": "Prepare report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.prior ? 'PATCH' : 'POST' }}",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.prior ? 'comments/' + $json.prior : $json.number + '/comments' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {body:$json.body} }}"
+      },
+      "id": "dc736eaf-20ab-4a40-80f2-c6c6251bbeeb",
+      "name": "Post question or failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:$('Question or failure').first().json}];"
+      },
+      "id": "43e6af84-41d2-4411-b46a-74569b4df73e",
+      "name": "Report posted",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "4a356142-0231-4051-b593-61a8339cc3f3",
+      "name": "Refresh after report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('Report posted').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Building')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),plan.to]},pairedItem:{item:i}}];\n});"
+      },
+      "id": "892b659f-4184-4f4a-97a7-721653353b78",
+      "name": "Check report transition",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {labels: $json.labels} }}"
+      },
+      "id": "9d0fb40e-397e-4efc-b460-e4cf452673ec",
+      "name": "Set Waiting or Stuck",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        320
       ]
     }
   ],
@@ -51,7 +560,254 @@
       "main": [
         [
           {
-            "node": "Call local runner",
+            "node": "Read repository issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read repository issues": {
+      "main": [
+        [
+          {
+            "node": "Active build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Active build": {
+      "main": [
+        [
+          {
+            "node": "Read build history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read build history": {
+      "main": [
+        [
+          {
+            "node": "Match approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match approval": {
+      "main": [
+        [
+          {
+            "node": "Fetch result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch result": {
+      "main": [
+        [
+          {
+            "node": "Plan outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan outcome": {
+      "main": [
+        [
+          {
+            "node": "Refresh build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh build": {
+      "main": [
+        [
+          {
+            "node": "Check build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check build": {
+      "main": [
+        [
+          {
+            "node": "Successful build",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Question or failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Successful build": {
+      "main": [
+        [
+          {
+            "node": "Find open PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find open PR": {
+      "main": [
+        [
+          {
+            "node": "Prepare PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare PR": {
+      "main": [
+        [
+          {
+            "node": "Open or update PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open or update PR": {
+      "main": [
+        [
+          {
+            "node": "PR ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR ready": {
+      "main": [
+        [
+          {
+            "node": "Refresh after PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh after PR": {
+      "main": [
+        [
+          {
+            "node": "Check QA transition",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check QA transition": {
+      "main": [
+        [
+          {
+            "node": "Set Your QA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question or failure": {
+      "main": [
+        [
+          {
+            "node": "Read earlier reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read earlier reports": {
+      "main": [
+        [
+          {
+            "node": "Prepare report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare report": {
+      "main": [
+        [
+          {
+            "node": "Post question or failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post question or failure": {
+      "main": [
+        [
+          {
+            "node": "Report posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report posted": {
+      "main": [
+        [
+          {
+            "node": "Refresh after report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh after report": {
+      "main": [
+        [
+          {
+            "node": "Check report transition",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check report transition": {
+      "main": [
+        [
+          {
+            "node": "Set Waiting or Stuck",
             "type": "main",
             "index": 0
           }
