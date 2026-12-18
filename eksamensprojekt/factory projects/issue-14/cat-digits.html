@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Cat - Made of Digits</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Courier New', monospace;
+        }
+        .cat-wrapper {
+            position: relative;
+            width: 280px;
+            height: 220px;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            border-radius: 25px;
+            box-shadow: 0 12px 45px rgba(0,0,0,0.3);
+        }
+        .cat-body {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 22px;
+            line-height: 1;
+            color: #333;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+        .head {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 18px;
+            color: #222;
+        }
+        .ears {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            padding: 8px 0;
+        }
+        .ear-left {
+            position: absolute;
+            left: 5%;
+            top: -3px;
+            transform: rotate(20deg);
+        }
+        .ear-right {
+            position: absolute;
+            right: 5%;
+            top: -3px;
+            transform: rotate(-20deg);
+        }
+        .face {
+            position: absolute;
+            top: 8%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90px;
+            height: 40px;
+        }
+        .eyes {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 6px;
+        }
+        .eye {
+            width: 8px;
+            height: 12px;
+            border-radius: 50%;
+            background: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .eye::before {
+            content: ".";
+            color: #fff;
+        }
+        .nose {
+            position: absolute;
+            bottom: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 4px;
+            color: #4a90e2;
+        }
+        .mouth {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 6px;
+            height: 4px;
+            border-radius: 2px;
+            background: #333;
+        }
+        .whiskers {
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70px;
+            height: 6px;
+            display: flex;
+            justify-content: space-around;
+        }
+        .whisker {
+            position: relative;
+            width: 4px;
+            height: 8px;
+            border: 1px solid #333;
+        }
+        .body-shape {
+            position: absolute;
+            bottom: -5px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 25px;
+            background: linear-gradient(135deg, #e9c46a 0%, #f4d03f 100%);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="cat-wrapper">
+        <div class="cat-body" id="cat-digits">
+            <span>8 8</span><br>
+            <span> 6 0 9</span><br>
+            <div class="face">
+                <div class="eyes"><span class="eye">.</span> . </span><br>
+                <span class="nose">:</span><br>
+                <span class="mouth">_ _</span><br>
+                <div class="whiskers"></div><br>
+            </div>
+        </div>
+        <div class="ear-left">8</div><br>
+        <div class="ear-right">0</div>
+    </div>
+
+    <pre class="cat-container" aria-label="Digital Cat made of digits"></pre>
+
+    <script>
+        // Generate a 24x30 ASCII cat pattern using only digits 0-9
+        const catPattern = [
+            '     ',
+            '      ',
+            '    8 ,',
+            '  .  . ',
+            '   9 . |',
+            '    6   ',
+            '    1 . ',
+            '   .     ',
+            '   :     ',
+            '  /       ',
+            ' /         \',
+            '5\              5',
+            '\      8        ',
+            '\       |          ',
+            '        \         ',
+            '         0        ',
+            '          7        ',
+            '           \      ',
+            '             3     ',
+            '              9    ',
+            '               8   ',
+            '               2   ',
+            '                 \',
+            '                0 '
+        ];
+
+        const catWrapper = document.querySelector('.cat-wrapper');
+        if (catWrapper) {
+            catWrapper.innerHTML = '';
+        }
+        const preElement = document.createElement('pre');
+        preElement.className = 'cat-pattern';
+        preElement.textContent = catPattern.map(row => row.padEnd(30, ' ')).join('\n');
+        catWrapper.appendChild(preElement);
+    </script>
+            const catContainer = document.getElementById('cat-digits');
+            let catPattern = [
+                '8', '  ', '9', '8'
+            ];
+            catPattern.forEach((char, rowIndex) => {
+                if (rowIndex === 0) {
+                    catContainer.innerHTML += `<span>${char}</span><br>`;
+                }
+            });
+            return catPattern;
+        }
+
+        function renderCat() {
+            const catBody = document.getElementById('cat-digits');
+            let digitContent = [
+                ' 8    9',
+                ' 6   8  ',
+                '   0      ',
+                '         1',
+                '2 8 5 3     '
+            ].map(line => line.split(' ').filter(c => c).join(''));
+            catBody.innerHTML = digitContent.map(d => `<span>${d}</span>`).join('<br>');
+        }
+
+        function updateCatPosition() {
+            const catWrapper = document.querySelector('.cat-wrapper');
+            if (catWrapper) {
+                const containerRect = catWrapper.getBoundingClientRect();
+                const center = { x: containerRect.left + containerRect.width / 2, y: containerRect.top + containerRect.height / 2 };
+                const catBody = document.querySelector('.cat-body');
+                if (catBody) {
+                    catBody.style.transform = `translate(${center.x}px, ${center.y - 150}px)`;
+                }
+            }
+        }
+
+        function animateCat() {
+            renderCat();
+            updateCatPosition();
+            requestAnimationFrame(animateCat);
+        }
+
+        window.addEventListener('load', () => {
+            animateCat();
+        });
+    </script>
+</body>
+</html>
