@@ -1,11 +1,13 @@
-# Project notes
+# Projektnoter om AgentIsland
 
-For current setup and usage, see the [main README](../README.md). These files record earlier planning and decisions:
+Her ligger tidligere idéer og beslutninger om øen. Nogle forslag er endnu ikke bygget. Se [den aktuelle vejledning](../README.md) for at starte øen.
 
-- [Session recap, 2026-10-27](sessions/2026-10-27.md)
-- [Vision](brainstorming/vision.md)
-- [Technical considerations](brainstorming/technical-requirements.md)
-- [Idea bank](brainstorming/ideas.md)
-- [Discussion log](brainstorming/discussion-log.md)
+| Dokument | Indhold |
+| --- | --- |
+| [Vision](brainstorming/vision.md) | Formålet med øen |
+| [Tekniske overvejelser](brainstorming/technical-requirements.md) | Mulige tekniske løsninger |
+| [Idébank](brainstorming/ideas.md) | Forslag til funktioner |
+| [Diskussioner](brainstorming/discussion-log.md) | Tidligere overvejelser |
+| [Opsamling fra 27. oktober 2026](sessions/2026-10-27.md) | Status på den daværende prototype |
 
-Some older notes describe the prototype as it existed at the time they were written.
+Dokumentationen til [eksamensprojektet](../../eksamensprojekt/README.md) ligger separat.
