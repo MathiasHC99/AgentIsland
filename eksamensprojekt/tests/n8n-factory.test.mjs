@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const workflows = ['01-refine', '02-start', '03-track', '02b-start', '04-collect-results'].map(file =>
+const workflows = ['01 AgentIsland Basic A - Refine an issue', '02-start', '03-track', '02b-start', '04-collect-results'].map(file =>
   JSON.parse(readFileSync(new URL('../n8n/' + file + '.json', import.meta.url), 'utf8')));
 const [refine, start, track] = workflows;
 const owner = { login: 'MathiasHC99' };
