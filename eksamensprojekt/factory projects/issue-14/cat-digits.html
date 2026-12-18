@@ -149,8 +149,46 @@
         <div class="ear-right">0</div>
     </div>
 
+    <pre class="cat-container" aria-label="Digital Cat made of digits"></pre>
+
     <script>
-        function createCatFromDigits() {
+        // Generate a 24x30 ASCII cat pattern using only digits 0-9
+        const catPattern = [
+            '     ',
+            '      ',
+            '    8 ,',
+            '  .  . ',
+            '   9 . |',
+            '    6   ',
+            '    1 . ',
+            '   .     ',
+            '   :     ',
+            '  /       ',
+            ' /         \',
+            '5\              5',
+            '\      8        ',
+            '\       |          ',
+            '        \         ',
+            '         0        ',
+            '          7        ',
+            '           \      ',
+            '             3     ',
+            '              9    ',
+            '               8   ',
+            '               2   ',
+            '                 \',
+            '                0 '
+        ];
+
+        const catWrapper = document.querySelector('.cat-wrapper');
+        if (catWrapper) {
+            catWrapper.innerHTML = '';
+        }
+        const preElement = document.createElement('pre');
+        preElement.className = 'cat-pattern';
+        preElement.textContent = catPattern.map(row => row.padEnd(30, ' ')).join('\n');
+        catWrapper.appendChild(preElement);
+    </script>
             const catContainer = document.getElementById('cat-digits');
             let catPattern = [
                 '8', '  ', '9', '8'
