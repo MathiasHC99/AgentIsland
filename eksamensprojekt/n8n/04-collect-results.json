@@ -163,7 +163,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const run=$input.first().json;\nconst plan=$('Match approval').first().json;\nif(run.status==='missing' && Date.now()-Date.parse(plan.built)<120000)return [];\nif(['checking','preparing','running'].includes(run.status))return [];\nconst ok=run.status==='done'&&run.branch==='issue-'+plan.number;\nconst to=ok?'Your QA':run.status==='question'?'Waiting for you':'Stuck';\nconst tag='<!-- agentisland:basic-b:'+(to==='Waiting for you'?'question':'stuck')+':'+plan.approvalId+' -->';\nreturn [{json:{...plan,to,tag,message:run.message||'No runner result. Check the branch and runner before retrying.'}}];"
+        "jsCode": "const run=$input.first().json;\nconst plan=$('Match approval').first().json;\nif(run.status==='missing' && Date.now()-Date.parse(plan.built)<120000)return [];\nif(['checking','preparing','running'].includes(run.status))return [];\nconst flags=(run.flags||[]).filter(f=>['existing tests','.github/'].includes(f));\nconst warning=flags.length?'**Flagged** - Changes to '+flags.join(' and ')+'. The agent may have changed tests to make them pass. Review the diff before merging.':'';\nconst ok=(!run.checks || run.checks.pass===true) && run.status==='done'&&run.branch==='issue-'+plan.number;\nconst to=ok?'Your QA':run.status==='question'?'Waiting for you':'Stuck';\nconst tag='<!-- agentisland:basic-b:'+(to==='Waiting for you'?'question':'stuck')+':'+plan.approvalId+' -->';\nreturn [{json:{...plan,to,tag,warning,checks:run.checks?.summary,message:run.message||'No runner result. Check the branch and runner before retrying.'}}];"
       },
       "id": "6cce37fe-b4a8-44c2-8fda-aa854b65af35",
       "name": "Plan outcome",
@@ -270,7 +270,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const rows=$input.all().flatMap(i=>i.json.body);\nconst plan=$('Successful build').first().json;\nconst issue=$('Refresh build').first().json;\nconst pr=rows.find(p=>p.head?.repo?.full_name?.toLowerCase()==='mathiashc99/agentisland'&&p.head.ref==='issue-'+plan.number);\nconst body='Closes #'+plan.number+'\\n\\n**Agent summary**\\n\\n'+plan.message;\nreturn [{json:{...plan,pr:pr?.number||null,payload:pr?{body:(pr.body||'')+'\\n\\n'+body}:{body,title:'Issue #'+plan.number+': '+issue.title.slice(0,180),head:'issue-'+plan.number,base:'main'}}}];"
+        "jsCode": "const rows=$input.all().flatMap(i=>i.json.body);\nconst plan=$('Successful build').first().json;\nconst issue=$('Refresh build').first().json;\nconst pr=rows.find(p=>p.head?.repo?.full_name?.toLowerCase()==='mathiashc99/agentisland'&&p.head.ref==='issue-'+plan.number);\nconst marker='<!-- agentisland:checks -->';\nconst previous=(pr?.body||'').split(marker)[0].trim();\nconst body=[previous,marker,'Closes #'+plan.number,plan.warning,\n  '**Runner checks**',plan.checks||'Basic B: no independent test report.',\n  '**Agent summary**',plan.message].filter(Boolean).join('\\n\\n');\nreturn [{json:{...plan,pr:pr?.number||null,payload:pr?{body}:{body,title:'Issue #'+plan.number+': '+issue.title.slice(0,180),head:'issue-'+plan.number,base:'main'}}}];"
       },
       "id": "171c0dab-f30a-4bf4-a604-34fbf7c154c7",
       "name": "Prepare PR",
@@ -345,7 +345,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('PR ready').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Building')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),plan.to]},pairedItem:{item:i}}];\n});"
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('PR ready').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Building')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),...(plan.warning&&!labelsOf(issue).includes('Flagged')?['Flagged']:[]),plan.to]},pairedItem:{item:i}}];\n});"
       },
       "id": "0ee5221f-6d8e-4b53-ae70-28b3475e6ade",
       "name": "Check QA transition",
@@ -442,7 +442,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const rows=$input.all().flatMap(i=>i.json.body);\nconst own=u=>u?.login?.toLowerCase()==='mathiashc99';\nconst plan=$('Question or failure').first().json;\nconst prior=rows.find(c=>own(c.user)&&c.body?.startsWith(plan.tag));\nreturn [{json:{...plan,prior:prior?.id||null,body:plan.tag+'\\n\\n'+plan.message}}];"
+        "jsCode": "const rows=$input.all().flatMap(i=>i.json.body);\nconst own=u=>u?.login?.toLowerCase()==='mathiashc99';\nconst plan=$('Question or failure').first().json;\nconst prior=rows.find(c=>own(c.user)&&c.body?.startsWith(plan.tag));\nreturn [{json:{...plan,prior:prior?.id||null,body:[plan.tag,plan.warning,plan.message].filter(Boolean).join('\\n\\n')}}];"
       },
       "id": "07268b21-34c1-4ba5-9439-09384bcbfaf1",
       "name": "Prepare report",
@@ -517,7 +517,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('Report posted').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Building')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),plan.to]},pairedItem:{item:i}}];\n});"
+        "jsCode": "const states = [\"Ideas\",\"Refining\",\"Ready for approval\",\"Approved\",\"Building\",\"Your QA\",\"Done\",\"Stuck\",\"Waiting for you\"];\nconst labelsOf = issue => issue.labels.map(label => label.name);\nconst statesOf = issue => labelsOf(issue).filter(label => states.includes(label));\nconst isOwned = issue => !issue.pull_request && issue.user.login.toLowerCase() === 'mathiashc99';\n\nreturn $input.all().flatMap((item,i)=>{\n const issue=item.json, plan=$('Report posted').itemMatching(i).json;\n if(!isOwned(issue)||issue.state!=='open'||issue.number!==plan.number||\n   statesOf(issue).join()!=='Building')return [];\n return [{json:{...plan,labels:[...labelsOf(issue).filter(l=>!states.includes(l)),...(plan.warning&&!labelsOf(issue).includes('Flagged')?['Flagged']:[]),plan.to]},pairedItem:{item:i}}];\n});"
       },
       "id": "892b659f-4184-4f4a-97a7-721653353b78",
       "name": "Check report transition",
@@ -552,6 +552,45 @@
       "position": [
         3840,
         320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Successful build').first().json.warning ? $input.all() : [];"
+      },
+      "id": "a0e0b405-f916-4e6c-b7df-9ac00ee3e19f",
+      "name": "Flagged PR only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/MathiasHC99/AgentIsland/issues/{{ $json.number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {labels: [\"Flagged\"]} }}"
+      },
+      "id": "144d4386-8b9b-4149-a57b-c9895e50dc6c",
+      "name": "Add Flagged to PR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        -220
       ]
     }
   ],
@@ -697,6 +736,11 @@
       "main": [
         [
           {
+            "node": "Flagged PR only",
+            "type": "main",
+            "index": 0
+          },
+          {
             "node": "PR ready",
             "type": "main",
             "index": 0
@@ -808,6 +852,17 @@
         [
           {
             "node": "Set Waiting or Stuck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flagged PR only": {
+      "main": [
+        [
+          {
+            "node": "Add Flagged to PR",
             "type": "main",
             "index": 0
           }

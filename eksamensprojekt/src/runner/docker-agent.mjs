@@ -9,7 +9,7 @@ const image='agentisland-codex:0.178.0';
 
 // Docker CLI runs on the trusted host. No host paths, inherited CLI arguments
 // or credentials are passed into the agent container.
-async function docker(args,timeout,input='') {
+export async function docker(args,timeout,input='') {
   const pending=exec('docker',args,{timeout,windowsHide:true,maxBuffer:1024*1024});
   pending.child.stdin.on('error',()=>{});
   pending.child.stdin.end(input);

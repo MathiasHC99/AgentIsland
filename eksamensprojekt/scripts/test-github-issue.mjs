@@ -1,6 +1,7 @@
 import { createIssue, ensureLabel, githubRequest } from '../src/server/github.mjs';
 
 const colors = {
+  Flagged: 'B60205',
   Ideas: 'BFDADC',
   Refining: 'D4C5F9',
   'Ready for approval': 'FBCA04',

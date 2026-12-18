@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync,statSync} from 'node:fs';
+import {dirname,resolve,sep} from 'node:path';
+import {spawnSync} from 'node:child_process';
+
+const files=readdirSync('.',{recursive:true}).filter(f=>statSync(f).isFile());
+const text=f=>readFileSync(f,'utf8');
+const pages=files.filter(f=>/\.html?$/i.test(f)).map(f=>[f,text(f).replace(/<!--[\s\S]*?-->/g,'')]);
+test('Project contents',()=>{
+  assert.ok(files.some(f=>!/\b(?:spec|test)\./i.test(f)&&text(f).trim()));
+  for(const f of files.filter(f=>/\.json$/i.test(f))) JSON.parse(text(f));
+});
+if(pages.length){
+  test('HTML structure',()=>{
+    for(const [,html] of pages){
+      assert.ok(html.trim());
+      assert.equal((html.match(/<script\b/gi)||[]).length,(html.match(/<\/script\s*>/gi)||[]).length);
+      const markup=html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,'');
+      const ids=[...markup.matchAll(/<[^<>]*?\sid\s*=\s*["']([^"']+)["']/gi)].map(m=>m[1]);
+      assert.equal(ids.length,new Set(ids).size);
+    }
+  });
+  test('Local references',()=>{
+    for(const [f,html] of pages){
+      for(const [,url] of html.matchAll(/<(?:script|img|link)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']+)["']/gi)){
+        if(/^(?:[a-z]+:|\/\/|#)/i.test(url))continue;
+        const dest=resolve(url.startsWith('/')?'.':dirname(f),decodeURIComponent(url.split(/[?#]/)[0].replace(/^\/+/,'')));
+        assert.ok(dest.startsWith(process.cwd()+sep)&&statSync(dest).isFile());
+      }
+    }
+  });
+}
+function check(code,type){
+  const r=spawnSync(process.execPath,['--check','--input-type='+type],{input:code,timeout:4000});
+  assert.equal(r.status,0);
+}
+const scripts=files.filter(f=>/\.[cm]?js$/i.test(f));
+if(scripts.length||pages.some(([,html])=>/<script\b/i.test(html))){
+  test('JavaScript syntax',()=>{
+    for(const f of scripts)assert.equal(spawnSync(process.execPath,['--check','./'+f],{timeout:4000}).status,0);
+    for(const [,html] of pages){
+      for(const [,attrs,body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
+        const type=attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)?.[1]?.toLowerCase();
+        if(type && !/^(?:module|(?:text|application)\/(?:java|ecma)script)$/.test(type))continue;
+        check(body,type==='module'?'module':'commonjs');
+      }
+    }
+  });
+}

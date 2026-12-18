@@ -103,3 +103,39 @@ test('issue branch comes first and the PR contains only its own folder',async t=
   assert.equal((await run()).status,'stuck');
   assert.equal(pushes,1);
 });
+
+test('runner stops before commit on failed checks and returns real results on success',async t=>{
+  const logDir=await mkdtemp(join(tmpdir(),'factory-checks-'));
+  t.after(()=>rm(logDir,{recursive:true,force:true}));
+  const calls=[];
+  let pass=false;
+  const agent=makeCodingAgent({GITHUB_TOKEN:'fake',GITHUB_OWNER:'owner',GITHUB_REPO:'test',AGENT_MODE:'docker'},{
+    logDir,
+    async runFile(file,args){
+      if(args[0]==='clone')await mkdir(args.at(-1));
+      if(args.includes('--show-current'))return {stdout:'issue-16'};
+      if(args[0]==='merge-base')return {stdout:'base'};
+      if(args.includes('--name-status'))return {stdout:'M\0tests/check.test.js\0'};
+      if(args.includes('--name-only'))return {stdout:(args.at(-1)==='HEAD'?'eksamensprojekt/factory projects/issue-16/index.html':'issue-16/index.html')+'\0'};
+      if(args.includes('commit'))calls.push('commit');
+      if(args.includes('push'))calls.push('push');
+      return {stdout:''};
+    },
+    async launch(file,args,{cwd}){
+      await writeFile(join(cwd,'index.html'),'test');
+      await writeFile(args[args.indexOf('-o')+1],'{"status":"done","message":"I passed"}');
+    },
+    async verify(){calls.push('test');return {pass,summary:pass?'PASS':'FAIL'};}
+  });
+  const run=()=>agent({issue:{number:16},model:'test',task:{specification:'Build'}});
+  const bad=await run();
+  assert.equal(bad.status,'stuck');
+  assert.equal(bad.message,'FAIL');
+  assert.deepEqual(calls,['test']);
+  pass=true;
+  const ok=await run();
+  assert.equal(ok.status,'done');
+  assert.deepEqual(ok.flags,['existing tests']);
+  assert.equal(ok.checks.summary,'PASS');
+  assert.deepEqual(calls,['test','test','commit','push']);
+});

@@ -42,6 +42,13 @@ export function createRunner({ env, agent, fetchImpl = fetch, automated = false,
           || typeof result.message !== 'string' || !result.message.trim()) {
         throw new Error('Invalid agent result');
       }
+      if (result.checks) run.checks=result.checks;
+      if (result.flags?.length) run.flags=result.flags;
+      if(env.AGENT_MODE==='docker' && result.status==='done' && result.checks?.pass!==true) {
+        run.status='stuck';
+        run.message='Runner tests missing or failed.';
+        return;
+      }
       run.status = result.status;
       run.message = result.message;
       if (result.branch === 'issue-' + run.issueNumber) run.branch = result.branch;

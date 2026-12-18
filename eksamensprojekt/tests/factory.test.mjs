@@ -18,7 +18,7 @@ test('HTTP runner accepts only the current Building approval and reports without
   const calls=[];
   const server=createRunner({env,automated:true,agent:async input=>{
     calls.push(input);
-    return {status:'done',message:'Tests passed',branch:'issue-9'};
+    return {status:'done',message:'Tests passed',branch:'issue-9',checks:{pass:true,summary:'4 passed'},flags:['existing tests']};
   },async fetchImpl(url,options){
     const path=new URL(url).pathname;
     if(path==='/api/show')return Response.json({capabilities:['tools','completion']});
@@ -49,6 +49,8 @@ test('HTTP runner accepts only the current Building approval and reports without
   assert.equal((await post(1)).status,200);
   for(let i=0;i<50 && (await result()).status!=='done';i++) await delay(5);
   assert.equal((await result()).branch,'issue-9');
+  assert.deepEqual((await result()).flags,['existing tests']);
+  assert.equal((await result()).checks.summary,'4 passed');
   assert.equal(calls.length,1);
   assert.deepEqual(calls[0].task.feedback,['Use blue']);
   assert.match(calls[0].task.specification,/Build it/);
