@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Light Switch</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            transition: background-color 0.3s ease;
+            background-color: #ffffff;
+        }
+
+        .container {
+            text-align: center;
+        }
+
+        .bulb-container {
+            margin: 30px 0;
+        }
+
+        .light-bulb {
+            font-size: 80px;
+            transition: opacity 0.3s ease, filter 0.3s ease;
+        }
+
+        .light-bulb.on {
+            opacity: 1;
+            filter: drop-shadow(0 0 30px rgba(255, 215, 0, 0.8));
+        }
+
+        .light-bulb.off {
+            opacity: 0.3;
+            filter: grayscale(100%);
+        }
+
+        .status {
+            font-size: 18px;
+            margin-bottom: 25px;
+            color: #333;
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 18px;
+            border: none;
+            border-radius: 25px;
+            background-color: #4a90d9;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background-color: #357abd;
+        }
+
+        button.on {
+            background-color: #f4a261;
+        }
+
+        button.on:hover {
+            background-color: #e76f51;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Light Switch</h1>
+        <div class="bulb-container">
+            <div id="lightBulb" class="light-bulb off">💡</div>
+        </div>
+        <div id="status" class="status">Status: OFF</div>
+        <div class="toggle-container">
+            <button id="toggleButton" class="on">Turn On</button>
+        </div>
+    </div>
+
+    <script>
+        let isLightOn = false;
+
+        function toggleLight() {
+            const lightBulb = document.getElementById('lightBulb');
+            const statusElement = document.getElementById('status');
+            const toggleButton = document.getElementById('toggleButton');
+
+            isLightOn = !isLightOn;
+
+            if (isLightOn) {
+                lightBulb.classList.add('on');
+                lightBulb.classList.remove('off');
+                statusElement.textContent = 'Status: ON';
+                toggleButton.classList.remove('on');
+                document.body.style.backgroundColor = '#1a1a2e';
+            } else {
+                lightBulb.classList.add('off');
+                lightBulb.classList.remove('on');
+                statusElement.textContent = 'Status: OFF';
+                toggleButton.classList.add('on');
+                document.body.style.backgroundColor = '#ffffff';
+            }
+        }
+
+        document.getElementById('toggleButton').addEventListener('click', toggleLight);
+    </script>
+</body>
+</html>
