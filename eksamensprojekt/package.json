@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "verify:docker": "node scripts/check-verification.mjs",
+    "docker:setup": "node --env-file=.env src/runner/docker-setup.mjs",
+    "docker:check": "node --env-file=.env src/runner/docker-check.mjs",
+    "runner:docker": "node --env-file=.env src/runner/docker-start.mjs",
     "runner": "node --env-file=.env src/runner/start.mjs",
     "test": "node --test tests/*.test.mjs"
   }

@@ -1,3 +1,4 @@
+import {inspectChanges,verifyProject} from './verify-project.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile, lstat, cp, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -110,7 +111,7 @@ export function runCodex(file,args,{cwd,env,timeout,input}) {
   });
 }
 
-export function makeCodingAgent(env, {runFile = exec, launch = runCodex,
+export function makeCodingAgent(env, {runFile = exec, launch = runCodex, verify = env.AGENT_MODE==='docker' ? verifyProject : null,
   logDir = resolve('.agentisland-factory')} = {}) {
   const childEnv = Object.fromEntries(Object.entries(env).filter(([key]) => allowedEnvironment.test(key)));
   const repo = 'https://github.com/' + encodeURIComponent(env.GITHUB_OWNER) + '/' + encodeURIComponent(env.GITHUB_REPO) + '.git';
@@ -130,6 +131,7 @@ export function makeCodingAgent(env, {runFile = exec, launch = runCodex,
         timeout:Math.min(left(), 60_000), maxBuffer:2_000_000, ...options});
     };
     let codexHome;
+    let flags=[];
     try {
       await git(['clone','--no-tags','--single-branch','--branch','main',repo,cwd],
         {cwd:temp, network:true});
@@ -165,6 +167,7 @@ export function makeCodingAgent(env, {runFile = exec, launch = runCodex,
             timeout:Math.max(1,left())});
       } catch (error) {
         return {status:'stuck',message:(!left() || error.code==='ETIMEDOUT') ? 'The coding agent exceeded the 30-minute limit.' :
+          env.AGENT_MODE==='docker' ? 'Docker agent failed. Run npm run docker:check on the runner host.' :
           error.code === 'ENOENT' ? 'Codex CLI not found; set CODEX_BIN to its executable.' : 'Codex exited without a usable result; check the local setup and model.'};
       }
       let raw = '', result;
@@ -198,7 +201,10 @@ export function makeCodingAgent(env, {runFile = exec, launch = runCodex,
         return {status:'stuck',message:'The agent changed branches; review manually.'};
       }
       if (result.edits) {
-        try { await applyEdits(projectPath,sources,result.edits); }
+        if (verify && result.edits.some(e=>/(^|[\\/])\.github([\\/]|$)/i.test(e?.path))) {
+          return {status:'stuck',message:'Blocked a protected .github/ edit. Nothing was pushed.',flags:['.github/']};
+        }
+        try { await applyEdits(projectPath,sources,result.edits,Boolean(verify)); }
         catch (error) {
           if (error.editNumber) return await rejectResult('Edit '+error.editNumber+' did not match exactly one source fragment');
           return await rejectResult(error.stderr ? 'JavaScript syntax check failed' :
@@ -209,7 +215,8 @@ export function makeCodingAgent(env, {runFile = exec, launch = runCodex,
       const changes = async ref => (await git(['diff','--cached','--name-only','-z','--no-renames',ref])).stdout.split('\0').filter(Boolean);
       const files = await changes(baseline);
       if (!files.length) return await rejectResult('The agent reported done but Git found no file changes');
-      if (!files.every(path => canCommit(path, workDir))) return await rejectResult('The agent changed a restricted path');
+      if(verify) flags=await inspectChanges(git,baseline);
+      if (!files.every(path => canCommit(path, workDir))) return {...await rejectResult('The agent changed a restricted path'),flags};
       if (workDir!==projectDir) {
         await mkdir(join(cwd,projectRoot),{recursive:true});
         await rename(projectPath,join(cwd,projectDir));
@@ -222,14 +229,31 @@ export function makeCodingAgent(env, {runFile = exec, launch = runCodex,
       if (/(?:^|\s)(?:120000|160000)(?:\s|$)/m.test(modeDiff)) {
         return {status:'stuck',message:'Symbolic links and submodule changes require manual review.'};
       }
+      let checks;
+      if(verify) {
+        checks=await verify(join(cwd,projectDir),left(),undefined,async diagnostic=>{
+          const file=join(logDir,'issue-'+issue.number+'-test-failure.json');
+          try {
+            let text=JSON.stringify({time:new Date().toISOString(),...diagnostic},null,2);
+            for(const token of [env.RUNNER_TOKEN,env.GITHUB_TOKEN,gitAuth.GIT_CONFIG_VALUE_0]){
+              if(token)text=text.replaceAll(token,'[redacted]');
+            }
+            await writeFile(file,text,{mode:0o600});
+            console.error('Test failure (local only):',file);
+          } catch { console.error('Could not write test diagnostic'); }
+        });
+        if(checks?.pass!==true || !checks.summary) {
+          return {status:'stuck',message:checks?.summary || 'Missing test result.',checks,flags};
+        }
+      }
       await git(['-c','user.name=AgentIsland runner','-c','user.email=agentisland-runner@users.noreply.github.com',
         '-c','core.hooksPath='+resolve(temp,'no-hooks'),'commit','-m','Implement issue #'+issue.number]);
       // Use the fixed HTTPS URL and never force-push; a competing change is a failure.
       await git(['-c','core.hooksPath='+resolve(temp,'no-hooks'),'push',repo,'HEAD:refs/heads/'+branch],{network:true});
-      return {status:'done',message:result.message,branch};
+      return {status:'done',message:result.message,branch,...(verify?{checks,flags}:{})};
     } catch (error) {
       console.error('[Basic B] Byggefejl:', error?.message ?? 'Ukendt fejl');
-      return {status:'stuck',message:!left() ? 'The task exceeded the 30-minute limit.' :
+      return {status:'stuck',flags,message:!left() ? 'The task exceeded the 30-minute limit.' :
         'The approved task could not be completed; check Git, the CLI and repository permissions.'};
     } finally {
       if (codexHome) await rm(codexHome,{recursive:true,force:true}).catch(()=>{});

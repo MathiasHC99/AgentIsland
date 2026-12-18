@@ -131,3 +131,23 @@ test('Basic B opens the matching PR, handles questions, failure and owner-only r
   assert.equal(pr.payload.base,'main');
   assert.match(pr.payload.body,/Closes #7/);
 });
+
+test('runner report, warning, additive PR label and Stuck issue label',()=>{
+  const plan={number:7,approvalId:4,built:'2026-01-01'};
+  const outcome=pass=>run(collect,'Plan outcome',[{status:'done',branch:'issue-7',message:'Summary',
+    flags:['existing tests'],checks:{pass,summary:'4 passed'}}],{'Match approval':[plan]})[0];
+  const ok=outcome(true);
+  assert.equal(ok.to,'Your QA');
+  const prev={'Successful build':[ok],'Refresh build':[issue('Building')]};
+  const [pr]=run(collect,'Prepare PR',[{body:[]}],prev);
+  assert.match(pr.payload.body,/Flagged.*existing tests/);
+  assert.match(pr.payload.body,/Runner checks[\s\S]*4 passed/);
+  assert.deepEqual(run(collect,'Flagged PR only',[{number:15}],prev),[{number:15}]);
+  assert.deepEqual(run(collect,'Flagged PR only',[{number:15}],{'Successful build':[{warning:''}]}),[]);
+  const failed=outcome(false);
+  assert.equal(failed.to,'Stuck');
+  for(const [name,source,item] of [['QA','PR ready',ok],['report','Report posted',failed]]){
+    const [next]=run(collect,'Check '+name+' transition',[issue('Building')],{[source]:[item]});
+    assert.deepEqual(next.labels,['documentation','Flagged',item.to]);
+  }
+});

@@ -8,7 +8,7 @@ const check=promisify(execFile);
 // Only small text projects are passed to the model. Never follow links out of the checkout.
 function editable(path) {
   return typeof path==='string' && path.length<=200 &&
-    /\.(?:html?|css|js|mjs|ts|jsx|tsx|md|txt|json|py)$/i.test(path) &&
+    /\.(?:html?|css|js|mjs|cjs|ts|jsx|tsx|md|txt|json|py)$/i.test(path) &&
     path.split('/').every(part=>/^[a-z0-9_-][a-z0-9_.-]*$/i.test(part) &&
       !/^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|^(?:node_modules|credentials?|secrets?)(?:\.|$)|\.$/i.test(part));
 }
@@ -49,7 +49,7 @@ export function editPrompt(files,issue,task) {
   ].join('\n\n');
 }
 
-export async function applyEdits(root,files,edits) {
+export async function applyEdits(root,files,edits,deferSyntax=false) {
   if (!Array.isArray(edits) || edits.length>50) throw new Error('Invalid edit list');
   const pending=new Map();
   for (const edit of edits) {
@@ -81,7 +81,7 @@ export async function applyEdits(root,files,edits) {
     const dest=join(root,path);
     if (files.has(path) && !(await lstat(dest)).isFile()) throw new Error('Unsafe file');
     await writeFile(dest,content,{flag:files.has(path)?'w':'wx'});
-    if (/\.m?js$/i.test(path)) {
+    if (!deferSyntax && /\.m?js$/i.test(path)) {
       // Parse only. Never run generated code or project scripts in the runner.
       await check(process.execPath,['--check',dest],{timeout:5000,windowsHide:true,env:{SystemRoot:process.env.SystemRoot}});
     }

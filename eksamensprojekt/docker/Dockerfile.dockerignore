@@ -1,0 +1,9 @@
+**
+!docker/
+docker/*
+!docker/entry.mjs
+!src/
+src/*
+!src/runner/
+src/runner/*
+!src/runner/result.schema.json

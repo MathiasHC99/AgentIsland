@@ -13,7 +13,7 @@ async function readTask(req) {
   try { return JSON.parse(body); } catch { return null; }
 }
 
-export function createRunner({ env, agent, fetchImpl = fetch, automated = false }) {
+export function createRunner({ env, agent, fetchImpl = fetch, automated = false, verifyModel = checkModel }) {
   if (!env.RUNNER_TOKEN?.trim()) throw new Error('Set RUNNER_TOKEN before starting the runner.');
   const expected = Buffer.from('Bearer ' + env.RUNNER_TOKEN.trim());
   const runs = new Map();
@@ -23,7 +23,7 @@ export function createRunner({ env, agent, fetchImpl = fetch, automated = false 
   async function execute(run, approval) {
     const {issue} = approval;
     try {
-      const problem = await checkModel(run.model, env, fetchImpl);
+      const problem = await verifyModel(run.model, env, fetchImpl);
       if (problem) {
         run.status = 'stuck';
         run.message = problem;
@@ -41,6 +41,13 @@ export function createRunner({ env, agent, fetchImpl = fetch, automated = false 
       if (!['done', 'question', 'stuck'].includes(result?.status)
           || typeof result.message !== 'string' || !result.message.trim()) {
         throw new Error('Invalid agent result');
+      }
+      if (result.checks) run.checks=result.checks;
+      if (result.flags?.length) run.flags=result.flags;
+      if(env.AGENT_MODE==='docker' && result.status==='done' && result.checks?.pass!==true) {
+        run.status='stuck';
+        run.message='Runner tests missing or failed.';
+        return;
       }
       run.status = result.status;
       run.message = result.message;

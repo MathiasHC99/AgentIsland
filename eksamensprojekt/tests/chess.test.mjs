@@ -42,7 +42,7 @@ test('a pinned rook cannot expose its king and can capture the attacking rook', 
 
 test('clicking through Fool’s Mate, undo and restart updates the board and turn', () => {
   const squares = [];
-  const elements = { '#board': { append: button => squares.push(button) }, '#turn': {}, '#undo': {}, '#restart': {} };
+  const elements = { '#move-count': {}, '#board': { append: button => squares.push(button) }, '#turn': {}, '#undo': {}, '#restart': {} };
   const document = {
     querySelector: key => elements[key],
     createElement: () => ({

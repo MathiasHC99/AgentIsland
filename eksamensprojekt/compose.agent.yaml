@@ -1,0 +1,35 @@
+name: agentisland-safe
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: agentisland-ollama
+    network_mode: none
+    environment:
+      OLLAMA_HOST: "127.0.0.1:11434"
+      OLLAMA_MODELS: /models
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_CONTEXT_LENGTH: "${AGENT_CONTEXT_LENGTH:-16384}"
+    volumes:
+      - type: bind
+        source: ${AGENT_MODELS:?Set AGENT_MODELS to your Ollama models directory}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  agent:
+    profiles: [build]
+    image: agentisland-codex:0.178.0
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    network_mode: "service:ollama"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
