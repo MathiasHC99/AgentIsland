@@ -9,7 +9,10 @@ Start [runneren](../src/runner/README.md), og importér disse JSON-filer via **I
 | [04-collect-results.json](04-collect-results.json) | Henter resultatet, skriver spørgsmål og fejl eller åbner og opdaterer en PR. |
 | [03-track.json](03-track.json) | Følger PR’en og sætter `Done` ved merge eller lukket issue. |
 
-Brug kun én version af hvert workflow. Filen med det lange 01-navn har den opdaterede prompt. Lad den gamle `01-refine.json` og den manuelle `02-start.json` være deaktiveret i Advanced.
+1. Opret et nyt workflow i din eksisterende n8n-instans. Åbn menuen med de tre prikker, vælg **Import from File** eller **Import JSON**, og vælg `01 AgentIsland Basic A - Refine an issue.json`. Gentag i to nye workflows med `02-start.json` og `03-track.json`.
+2. Vælg en **GitHub API**-credential på alle HTTP Request-noder, der kalder GitHub. Brug en token til kontoen `MathiasHC99` med adgang til dette repository, læse- og skriveadgang til Issues og læseadgang til Pull requests. Workflowet genkender ejerens egne svar og AI-kommentarer skrevet fra denne konto.
+3. **Draft specification** kalder Ollama på n8n-serverens interne adresse `http://ollama:11434/api/chat` med **Authentication** sat til **None**. Modellen er `qwen3:4b`. Prompt og model kan ændres under **JSON Body**. Ollama modtager titel, beskrivelse, tidligere forslag og dine opfølgende kommentarer. På en anden n8n-installation skal adressen pege på en Ollama-server, som den installation kan nå.
+4. Gem alle tre workflows. Du kan først bruge **Execute Workflow** på forfiningen med issue #1. Se efter én kommentar med opgaveforslaget og labelen **Ready for approval**. En ny kørsel uden feedback skal lade issuet stå. Publicér eller aktivér hvert workflow, når tidsplanerne skal køre.
 
 ## Forbindelser
 
